@@ -35,6 +35,11 @@ async function startServer() {
 
   app.use(express.json({ limit: "10mb" }));
 
+  // API routes FIRST
+  app.get("/api/health", (req, res) => {
+    res.json({ status: "ok" });
+  });
+
   // API endpoint to generate SEO Payload
   app.post("/api/generate", async (req, res) => {
     try {
