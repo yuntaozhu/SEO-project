@@ -185,6 +185,80 @@ const DEFAULT_SITES: SiteItem[] = [
 ];
 
 export default function App() {
+  // Public multi-tenant site rendering states
+  const [isPublicSite, setIsPublicSite] = useState<boolean>(false);
+  const [publicSubdomain, setPublicSubdomain] = useState<string>('');
+  const [publicPayload, setPublicPayload] = useState<SEOPayload | null>(null);
+  const [publicLoading, setPublicLoading] = useState<boolean>(false);
+  const [publicError, setPublicError] = useState<string | null>(null);
+  const [publicActiveBlogIdx, setPublicActiveBlogIdx] = useState<number>(0);
+  const [isPublicBlogOpen, setIsPublicBlogOpen] = useState<boolean>(false);
+  const [isPublicLeadModalOpen, setIsPublicLeadModalOpen] = useState<boolean>(false);
+  
+  // Public Lead form states
+  const [leadName, setLeadName] = useState<string>('');
+  const [leadEmail, setLeadEmail] = useState<string>('');
+  const [leadPhone, setLeadPhone] = useState<string>('');
+  const [leadMessage, setLeadMessage] = useState<string>('');
+  const [leadSubmitting, setLeadSubmitting] = useState<boolean>(false);
+  const [leadSubmitted, setLeadSubmitted] = useState<boolean>(false);
+
+  useEffect(() => {
+    const path = window.location.pathname;
+    const searchParams = new URLSearchParams(window.location.search);
+    let sub = '';
+    
+    if (path.startsWith('/site/')) {
+      sub = path.split('/site/')[1]?.trim();
+    } else if (searchParams.get('site')) {
+      sub = searchParams.get('site')?.trim() || '';
+    }
+
+    if (sub) {
+      setIsPublicSite(true);
+      setPublicSubdomain(sub);
+      setPublicLoading(true);
+      
+      fetch(`${window.location.origin}/api/site/${sub}`)
+        .then(res => {
+          if (!res.ok) throw new Error(`Failed to load site data for "${sub}"`);
+          return res.json();
+        })
+        .then(data => {
+          setPublicPayload(data);
+          setPublicLoading(false);
+        })
+        .catch(err => {
+          console.warn("API load failed, falling back to localStorage:", err);
+          // Fallback to local storage for local/direct previewing
+          const savedSites = localStorage.getItem('seo_sites');
+          if (savedSites) {
+            try {
+              const parsed = JSON.parse(savedSites) as SiteItem[];
+              const matching = parsed.find(s => s.subdomain === sub);
+              if (matching && matching.payload) {
+                setPublicPayload(matching.payload);
+                setPublicLoading(false);
+                return;
+              }
+            } catch (e) {
+              console.error(e);
+            }
+          }
+          // If still not found, check the default pre-loaded sites
+          const matchingDefault = DEFAULT_SITES.find(s => s.subdomain === sub);
+          if (matchingDefault && matchingDefault.payload) {
+            setPublicPayload(matchingDefault.payload);
+            setPublicLoading(false);
+            return;
+          }
+          
+          setPublicError(err.message || 'Error loading site');
+          setPublicLoading(false);
+        });
+    }
+  }, []);
+
   // Sites list state
   const [sites, setSites] = useState<SiteItem[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState<string>('vancouver-basement');
@@ -954,6 +1028,399 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
     s.cityName.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  if (isPublicSite) {
+    if (publicLoading) {
+      return (
+        <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-slate-100">
+          <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center animate-spin mb-4 shadow-lg shadow-indigo-950/40">
+            <RefreshCw className="w-6 h-6 text-indigo-100" />
+          </div>
+          <p className="text-sm font-semibold tracking-wide text-slate-300 animate-pulse">
+            Loading Live Local Tenant Campaign...
+          </p>
+        </div>
+      );
+    }
+
+    if (publicError || !publicPayload) {
+      return (
+        <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-slate-100">
+          <div className="max-w-md w-full bg-slate-950 border border-slate-800 rounded-2xl p-8 text-center shadow-2xl">
+            <AlertCircle className="w-16 h-16 text-rose-500 mx-auto mb-4" />
+            <h3 className="text-lg font-bold text-slate-200">Tenant Page Offline</h3>
+            <p className="text-sm text-slate-400 mt-2 leading-relaxed">
+              {publicError || "The requested local subdomain doesn't have an active generated content schema yet."}
+            </p>
+            <div className="mt-6 flex flex-col gap-2">
+              <a
+                href="/"
+                className="w-full h-10 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-xl flex items-center justify-center transition"
+              >
+                Go to SEO Admin Dashboard
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Beautiful Public SEO Landing Page
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans relative antialiased selection:bg-indigo-600 selection:text-white">
+        {/* Navigation Bar */}
+        <header className="px-6 py-4 bg-white border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center shadow-md shadow-indigo-200">
+              <Building2 className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-extrabold text-sm sm:text-base text-slate-900 tracking-tight">
+              {publicPayload.site_name}
+            </span>
+          </div>
+          
+          <div className="flex items-center gap-3">
+            <span className="px-3 py-1 bg-indigo-50 border border-indigo-100 text-xs font-semibold rounded-full text-indigo-600 hidden sm:inline-block">
+              {publicPayload.language}
+            </span>
+            <button
+              onClick={() => setIsPublicLeadModalOpen(true)}
+              className="h-9 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 cursor-pointer"
+            >
+              Get Free Estimate
+            </button>
+          </div>
+        </header>
+
+        {/* Hero Banner Section */}
+        <section className="px-6 py-16 sm:py-24 bg-gradient-to-b from-indigo-50/70 via-indigo-50/20 to-white text-center relative overflow-hidden">
+          <div className="max-w-3xl mx-auto flex flex-col items-center">
+            <span className="px-3 py-1 bg-indigo-100/60 text-[11px] font-bold uppercase text-indigo-600 rounded-full tracking-wider shadow-sm border border-indigo-200/30">
+              🛡️ Verified Local Canadian Contractor
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 mt-6 leading-tight tracking-tight max-w-2xl">
+              {publicPayload.meta_title}
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed max-w-xl mx-auto">
+              {publicPayload.meta_description}
+            </p>
+
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+              <button
+                onClick={() => setIsPublicLeadModalOpen(true)}
+                className="w-full sm:w-auto h-11 px-6 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-200 transition active:scale-95 cursor-pointer"
+              >
+                Instant Online Quote
+              </button>
+              <a
+                href={`tel:${publicPayload.contact.phone.replace(/[^0-9+]/g, '')}`}
+                className="w-full sm:w-auto h-11 px-6 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-sm rounded-xl hover:bg-slate-50 transition active:scale-95 flex items-center justify-center gap-2"
+              >
+                <Phone className="w-4 h-4 text-slate-500" />
+                {publicPayload.contact.phone}
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* Coverage Areas Panel */}
+        <section className="py-12 bg-white border-y border-slate-100 px-6">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-4">
+              <MapPin className="w-4 h-4 text-indigo-500" />
+              Service Areas & Neighbourhood Coverage
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {publicPayload.service_areas.map((area, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-semibold text-slate-700 hover:border-indigo-100 hover:bg-indigo-50/20 transition flex items-center gap-2"
+                >
+                  <span className="h-1.5 w-1.5 bg-indigo-500 rounded-full" />
+                  {area}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Informational Blogs / Articles Section */}
+        <section className="py-16 px-6 max-w-4xl mx-auto flex-1">
+          <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-6">
+            <Globe className="w-4 h-4 text-indigo-500" />
+            Expert Guidance & Local Resources
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {publicPayload.articles.map((art, idx) => (
+              <div
+                key={idx}
+                onClick={() => {
+                  setPublicActiveBlogIdx(idx);
+                  setIsPublicBlogOpen(true);
+                }}
+                className="p-6 bg-white border border-slate-100 rounded-2xl hover:border-indigo-200 hover:shadow-xl hover:shadow-indigo-950/5 transition cursor-pointer flex flex-col gap-3 group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider font-mono bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100/40">
+                    SEO Article Guide
+                  </span>
+                  <span className="text-xs text-slate-400 group-hover:text-indigo-600 transition flex items-center gap-1">
+                    Read Post <ExternalLink className="w-3 h-3" />
+                  </span>
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 group-hover:text-indigo-600 transition">
+                  {art.title}
+                </h3>
+                <p className="text-xs text-slate-500 line-clamp-3 leading-relaxed">
+                  {art.content.replace(/[#*]/g, '')}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Footer with Synthesized Contact Info */}
+        <footer className="bg-slate-900 text-slate-300 py-16 px-6 border-t border-slate-800">
+          <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10">
+            <div className="space-y-4">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Localized Service Directory</span>
+                <h3 className="text-lg font-bold text-white mt-1">{publicPayload.site_name}</h3>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
+                Leading localized renovation and service provider across major municipal neighborhoods in Canada. Licensed, insured, and safety-compliant.
+              </p>
+              <div className="text-[10px] text-slate-500">
+                © 2026 {publicPayload.site_name}. All rights reserved.
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Local Headquarters</h4>
+              <div className="space-y-3 text-xs text-slate-400">
+                <div className="flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-slate-500 shrink-0" />
+                  <a href={`mailto:${publicPayload.contact.email}`} className="hover:text-indigo-400 hover:underline">{publicPayload.contact.email}</a>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-slate-500 shrink-0" />
+                  <a href={`tel:${publicPayload.contact.phone}`} className="hover:text-indigo-400 hover:underline">{publicPayload.contact.phone}</a>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <MessageSquare className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span>WhatsApp: {publicPayload.contact.whatsapp}</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <MessageSquare className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span>WeChat: {publicPayload.contact.wechat}</span>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" />
+                  <span>{publicPayload.contact.address}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </footer>
+
+        {/* Modal 1: Article Reader */}
+        <AnimatePresence>
+          {isPublicBlogOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-slate-950/70 p-4 flex items-center justify-center backdrop-blur-sm"
+            >
+              <motion.div
+                initial={{ scale: 0.95, y: 20 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.95, y: 20 }}
+                className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[85vh] text-slate-800"
+              >
+                <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-indigo-600 uppercase tracking-widest">SEO Resource Audit Guide</span>
+                    <h4 className="text-sm sm:text-base font-extrabold text-slate-950 leading-tight">
+                      {publicPayload.articles[publicActiveBlogIdx].title}
+                    </h4>
+                  </div>
+                  <button
+                    onClick={() => setIsPublicBlogOpen(false)}
+                    className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-700 transition cursor-pointer shrink-0"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-6 overflow-y-auto scrollbar-thin space-y-4">
+                  {/* Highlighted Keywords info bar */}
+                  <div className="p-4 bg-indigo-50/50 border border-indigo-100/30 rounded-xl">
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-indigo-600 block mb-1">
+                      Target Search Keywords
+                    </span>
+                    <p className="text-xs text-slate-600 leading-normal">
+                      Primary keyword: <strong className="text-indigo-600">"{publicPayload.articles[publicActiveBlogIdx].primary_keyword}"</strong>. Secondary terms: <strong className="text-slate-700">{publicPayload.articles[publicActiveBlogIdx].secondary_keywords.join(', ')}</strong> are highlighted dynamically in our copy below.
+                    </p>
+                  </div>
+
+                  {/* Body copy parsed */}
+                  <div className="space-y-3">
+                    {parseMarkdownToReact(publicPayload.articles[publicActiveBlogIdx].content)}
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Modal 2: Get Free Estimate / Quote Lead Capture Form */}
+        <AnimatePresence>
+          {isPublicLeadModalOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-slate-950/70 p-4 flex items-center justify-center backdrop-blur-sm"
+            >
+              <motion.div
+                initial={{ scale: 0.95, y: 20 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.95, y: 20 }}
+                className="w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-800"
+              >
+                <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-indigo-50/50">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-indigo-600 uppercase tracking-widest">Get a Quote</span>
+                    <h4 className="text-base font-extrabold text-slate-950 leading-tight">
+                      Request a Free Consultation
+                    </h4>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsPublicLeadModalOpen(false);
+                      setLeadSubmitted(false);
+                      setLeadName('');
+                      setLeadEmail('');
+                      setLeadPhone('');
+                      setLeadMessage('');
+                    }}
+                    className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-700 transition cursor-pointer shrink-0"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-6">
+                  {leadSubmitted ? (
+                    <div className="text-center py-6 space-y-3">
+                      <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+                      <h4 className="text-base font-bold text-slate-900">Consultation Requested!</h4>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Thank you for your interest! A local estimator from our team will contact you shortly at your provided phone number or email address to finalize details.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setIsPublicLeadModalOpen(false);
+                          setLeadSubmitted(false);
+                          setLeadName('');
+                          setLeadEmail('');
+                          setLeadPhone('');
+                          setLeadMessage('');
+                        }}
+                        className="mt-4 h-9 px-5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setLeadSubmitting(true);
+                        setTimeout(() => {
+                          setLeadSubmitting(false);
+                          setLeadSubmitted(true);
+                        }, 1200);
+                      }}
+                      className="space-y-4"
+                    >
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                        <input
+                          type="text"
+                          required
+                          value={leadName}
+                          onChange={(e) => setLeadName(e.target.value)}
+                          placeholder="John Doe"
+                          className="w-full h-10 px-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+                          <input
+                            type="email"
+                            required
+                            value={leadEmail}
+                            onChange={(e) => setLeadEmail(e.target.value)}
+                            placeholder="john@example.com"
+                            className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+                          <input
+                            type="tel"
+                            required
+                            value={leadPhone}
+                            onChange={(e) => setLeadPhone(e.target.value)}
+                            placeholder="+1 (604) 555-0192"
+                            className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Message / Project Description</label>
+                        <textarea
+                          required
+                          value={leadMessage}
+                          onChange={(e) => setLeadMessage(e.target.value)}
+                          placeholder="Describe your project size, budget, and neighborhood..."
+                          rows={3}
+                          className="w-full p-3 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 resize-none"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={leadSubmitting}
+                        className="w-full h-10 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {leadSubmitting ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Submitting Request...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-3.5 h-3.5" />
+                            Send Request
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* Dynamic Toast System */}
@@ -1081,17 +1548,38 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono text-slate-500">
-                        {site.subdomain}.{rootDomain || 'local'}
-                      </span>
+                    <div className="flex items-center justify-between gap-1 mt-1">
+                      {site.payload ? (
+                        <a
+                          href={`/site/${site.subdomain}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[10px] font-mono text-indigo-400 hover:text-indigo-300 hover:underline flex items-center gap-1 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 transition"
+                          title="Open Local Page"
+                        >
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                          <span>{site.subdomain}.local</span>
+                        </a>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-600">
+                          {site.subdomain}.local
+                        </span>
+                      )}
                       
                       {/* Interactive Badge Statuses */}
                       {site.status === 'Live on Vercel' && (
-                        <span className="px-1.5 py-0.5 bg-emerald-950/80 border border-emerald-500/20 text-[9px] font-semibold rounded-md text-emerald-400 flex items-center gap-1">
-                          <Check className="w-2.5 h-2.5" />
+                        <a
+                          href={`https://${site.subdomain}.${rootDomain || 'vercel.app'}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="px-1.5 py-0.5 bg-emerald-950/80 hover:bg-emerald-900/60 border border-emerald-500/20 text-[9px] font-semibold rounded-md text-emerald-400 flex items-center gap-1 transition"
+                          title="Open Live Vercel Page"
+                        >
+                          <Globe className="w-2.5 h-2.5 text-emerald-500" />
                           Live
-                        </span>
+                        </a>
                       )}
                       {site.status === 'Ready to Sync' && (
                         <span className="px-1.5 py-0.5 bg-indigo-950/80 border border-indigo-500/20 text-[9px] font-semibold rounded-md text-indigo-400 flex items-center gap-1">
@@ -1547,6 +2035,34 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 Raw JSON Schema
               </button>
             </div>
+
+            {/* Direct Open Link */}
+            {currentPayload && (
+              <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-850">
+                <a
+                  href={`/site/${formSubdomain}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-2.5 py-1.5 hover:bg-slate-800 text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 rounded-lg transition flex items-center gap-1"
+                  title="Open Local Interactive View in New Tab"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Preview Local</span>
+                </a>
+                {sites.find(s => s.id === selectedSiteId)?.status === 'Live on Vercel' && (
+                  <a
+                    href={`https://${formSubdomain}.${rootDomain || 'vercel.app'}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1.5 hover:bg-slate-800 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 rounded-lg transition flex items-center gap-1 animate-pulse"
+                    title="Open Production Live View on Vercel"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-emerald-500 animate-spin-slow" />
+                    <span className="hidden sm:inline font-bold">View Live</span>
+                  </a>
+                )}
+              </div>
+            )}
 
             {/* Desktop vs Mobile Toggle */}
             {rightViewTab === 'preview' && (

@@ -204,6 +204,32 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
     }
   });
 
+  // API endpoint to read site JSON payload from workspace filesystem
+  app.get("/api/site/:subdomain", async (req, res) => {
+    try {
+      const { subdomain } = req.params;
+      const localDir = path.join(process.cwd(), "src", "data", "sites");
+      const localPath = path.join(localDir, `${subdomain}.json`);
+
+      if (fs.existsSync(localPath)) {
+        const fileContent = await fs.promises.readFile(localPath, "utf8");
+        return res.json(JSON.parse(fileContent));
+      } else {
+        // Fallback: check if we have any default presets/data for preloaded sites
+        // e.g. vancouver-basement, toronto-insulation, calgary-decks
+        const fallbackPath = path.join(process.cwd(), "src", "data", "sites", `${subdomain}.json`);
+        if (fs.existsSync(fallbackPath)) {
+          const fileContent = await fs.promises.readFile(fallbackPath, "utf8");
+          return res.json(JSON.parse(fileContent));
+        }
+        return res.status(404).json({ error: `Site payload for subdomain "${subdomain}" not found.` });
+      }
+    } catch (error: any) {
+      console.error("Local load error:", error);
+      res.status(500).json({ error: error.message || "Failed to load site payload." });
+    }
+  });
+
   // Proxy endpoint to commit site JSON payload to user's GitHub repository
   app.post("/api/github/commit", async (req, res) => {
     try {
