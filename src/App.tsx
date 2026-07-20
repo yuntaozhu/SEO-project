@@ -446,31 +446,192 @@ export default function App() {
     }
 
     try {
-      const response = await fetch(`${window.location.origin}/api/generate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-gemini-key': geminiKey // Pass user custom key if set
-        },
-        body: JSON.stringify({
-          cityName: formCityName,
-          businessName: formBusinessName,
-          niche: formNiche,
-          language: formLanguage,
-          blogs: formBlogs.map(b => ({
-            title: b.title,
-            primaryKeyword: b.primaryKeyword,
-            secondaryKeywords: b.secondaryKeywords
-          }))
-        })
-      });
+      let generatedPayload: SEOPayload | null = null;
+      let success = false;
 
-      if (!response.ok) {
-        const errJson = await response.json();
-        throw new Error(errJson.error || 'Server returned failure code.');
+      // 1. Try Backend Proxy First
+      try {
+        const response = await fetch(`${window.location.origin}/api/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-gemini-key': geminiKey // Pass user custom key if set
+          },
+          body: JSON.stringify({
+            cityName: formCityName,
+            businessName: formBusinessName,
+            niche: formNiche,
+            language: formLanguage,
+            blogs: formBlogs.map(b => ({
+              title: b.title,
+              primaryKeyword: b.primaryKeyword,
+              secondaryKeywords: b.secondaryKeywords
+            }))
+          })
+        });
+
+        if (response.ok) {
+          const contentType = response.headers.get("content-type");
+          if (contentType && contentType.includes("application/json")) {
+            generatedPayload = await response.json() as SEOPayload;
+            success = true;
+          }
+        }
+      } catch (proxyErr) {
+        console.warn("Backend proxy content generation failed or unavailable, checking client-side direct fallback:", proxyErr);
       }
 
-      const generatedPayload = await response.json() as SEOPayload;
+      // 2. If proxy didn't succeed, do a direct browser-to-Gemini REST API call if apiKey is set
+      if (!success) {
+        if (!geminiKey) {
+          throw new Error('Backend proxy is unavailable (static hosting), and no GEMINI_API_KEY is configured in Settings for client-side fallback.');
+        }
+
+        console.log("Using browser direct client-side Gemini API integration...");
+        
+        const blogsPromptList = formBlogs.map((b, index) => {
+          return `Blog ${index + 1}:
+- Title: "${b.title}"
+- Primary Keyword: "${b.primaryKeyword}"
+- Secondary Keywords: "${b.secondaryKeywords}"`;
+        }).join("\n\n");
+
+        const systemInstruction = `You are an elite SEO Strategist, Local Lead Generation Architect, and Multilingual Content Engineer.
+Your task is to generate localized business metadata and highly-optimized, natural SEO articles for a renovation or service business in Canada.
+
+Generate a JSON object conforming exactly to the response schema.
+
+### Strict Synthesis Rules for Contact Info:
+Based on the city "${formCityName}" and business "${formBusinessName}", synthesize realistic, localized but dummy contact details matching these exact rules:
+1. Email: must follow "{city_lowercase}.{business_lowercase_no_spaces}.service@gmail.com". E.g. vancouver.apexrenos.service@gmail.com
+2. WhatsApp: Must follow "+1 ({local_area_code}) 555-xxxx" where xxxx is a random 4-digit number.
+   - For Vancouver, local area code is 604 or 778.
+   - For Toronto, 416 or 647.
+   - For Calgary, 403.
+   - Format: +1 (604) 555-1234
+3. WeChat (微信): Must follow "CA-{CITY_ABBR}-REN{random_2_digits}". E.g., CA-VAN-REN88 for Vancouver, CA-TOR-REN09 for Toronto, CA-CAL-REN12 for Calgary.
+4. Local Phone: Must follow "+1 ({local_area_code}) 555-yyyy" where yyyy is a DIFFERENT 4-digit number from WhatsApp's xxxx.
+5. Local Address: must follow "{Random_Street_Number} {Real_Street_Name}, {City}, {Province}, {Random_Postcode_Matching_Province}, Canada"
+   - Match correct province (BC for Vancouver, ON for Toronto, AB for Calgary).
+   - Match correct postcode prefix (V for BC, M for ON, T for AB). E.g. V6B 1A1, M5V 1J2, T2P 2M1.
+
+### Service Areas Rule:
+Provide a realistic list of 5-8 actual neighborhoods or surrounding suburbs in "${formCityName}".
+
+### SEO Article Writing Rules:
+For each blog requested below, write a high-quality article between 300 and 500 words.
+- Naturally embed the specified Primary Keyword (at least 2-3 times) and ALL Secondary Keywords (at least 1-2 times each) into the body.
+- You MUST highlight the embedded keywords using markdown bold formatting **keyword**.
+- The tone must be professional, localized, trustworthy, and informative.
+- Formatted as clean Markdown inside the content string (use ### headings, bullet points, etc. No HTML elements).
+- Write in the requested language: "${formLanguage}".
+  - If "中英双语 (Bilingual)" is requested, provide clear bilingual paragraphs (e.g. English paragraph, followed by its Chinese translation paragraph) inside the same article.
+  - If "Traditional Chinese" is requested, write the article and titles fully in Traditional Chinese.
+  - If "Simplified Chinese" is requested, write the article and titles fully in Simplified Chinese.
+  - If "English" is requested, write fully in English.`;
+
+        const userPrompt = `Generate localized SEO payload for:
+City: ${formCityName}
+Business Name: ${formBusinessName}
+Niche: ${formNiche}
+Language: ${formLanguage}
+
+Requested Blog Articles to Generate:
+${blogsPromptList || "Generate 1 highly optimized article relevant to this business niche and city."}`;
+
+        // Call the standard Gemini REST API
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
+        
+        const geminiBody = {
+          contents: [
+            {
+              parts: [
+                {
+                  text: userPrompt
+                }
+              ]
+            }
+          ],
+          systemInstruction: {
+            parts: [
+              {
+                text: systemInstruction
+              }
+            ]
+          },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                site_name: { type: "STRING" },
+                language: { type: "STRING" },
+                meta_title: { type: "STRING", description: "60-70 characters long, highly optimized for click-through rate" },
+                meta_description: { type: "STRING", description: "150-160 characters long, compelling meta description summary" },
+                contact: {
+                  type: "OBJECT",
+                  properties: {
+                    email: { type: "STRING" },
+                    whatsapp: { type: "STRING" },
+                    wechat: { type: "STRING" },
+                    phone: { type: "STRING" },
+                    address: { type: "STRING" }
+                  },
+                  required: ["email", "whatsapp", "wechat", "phone", "address"]
+                },
+                service_areas: {
+                  type: "ARRAY",
+                  items: { type: "STRING" },
+                  description: "List of 5 to 8 real local neighborhoods or suburbs in this city"
+                },
+                articles: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      title: { type: "STRING" },
+                      primary_keyword: { type: "STRING" },
+                      secondary_keywords: {
+                        type: "ARRAY",
+                        items: { type: "STRING" }
+                      },
+                      content: { type: "STRING", description: "Markdown formatted text, 300-500 words, with keywords highlighted in bold **" }
+                    },
+                    required: ["title", "primary_keyword", "secondary_keywords", "content"]
+                  }
+                }
+              },
+              required: ["site_name", "language", "meta_title", "meta_description", "contact", "service_areas", "articles"]
+            }
+          }
+        };
+
+        const res = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(geminiBody)
+        });
+
+        if (!res.ok) {
+          const errorText = await res.text();
+          throw new Error(`Direct Gemini API error: ${res.status} - ${errorText}`);
+        }
+
+        const resData = await res.json();
+        const text = resData?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          throw new Error("No content text received from direct Gemini API response.");
+        }
+
+        generatedPayload = JSON.parse(text.trim()) as SEOPayload;
+        success = true;
+      }
+
+      if (!generatedPayload) {
+        throw new Error('Failed to parse generated payload.');
+      }
       
       // Update local lists
       const updatedSites = sites.map(s => {
@@ -484,7 +645,7 @@ export default function App() {
             niche: formNiche,
             language: formLanguage,
             blogs: formBlogs,
-            payload: generatedPayload,
+            payload: generatedPayload!,
             status: 'Ready to Sync' as const,
             lastUpdated: new Date().toISOString().slice(0, 16).replace('T', ' ')
           };
@@ -533,31 +694,99 @@ export default function App() {
       return;
     }
 
-    showToast('Starting secure commit proxy flow...', 'info');
+    showToast('Starting secure commit flow...', 'info');
 
     try {
-      const response = await fetch(`${window.location.origin}/api/github/commit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pat: githubPat,
-          repo: githubRepo,
-          subdomain: activeSite.subdomain,
-          payload: activeSite.payload
-        })
-      });
+      let success = false;
+      let resultData: any = null;
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'GitHub push failed');
+      // Try backend proxy first
+      try {
+        const response = await fetch(`${window.location.origin}/api/github/commit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pat: githubPat,
+            repo: githubRepo,
+            subdomain: activeSite.subdomain,
+            payload: activeSite.payload
+          })
+        });
+
+        if (response.ok) {
+          const contentType = response.headers.get("content-type");
+          if (contentType && contentType.includes("application/json")) {
+            resultData = await response.json();
+            if (resultData && resultData.success) {
+              success = true;
+            }
+          }
+        }
+      } catch (proxyErr) {
+        console.warn("Backend proxy commit failed or unavailable, falling back to client-side direct commit:", proxyErr);
       }
 
-      const result = await response.json();
-      if (result.success) {
+      // If backend proxy didn't succeed, fall back to direct browser-to-GitHub API call
+      if (!success) {
+        console.log("Using browser direct client-side GitHub integration...");
+        const pathInRepo = `src/data/sites/${activeSite.subdomain}.json`;
+        const url = `https://api.github.com/repos/${githubRepo}/contents/${pathInRepo}`;
+
+        // Step 1: Check if file already exists to get SHA
+        let sha: string | undefined;
+        try {
+          const getRes = await fetch(url, {
+            headers: {
+              "Authorization": `Bearer ${githubPat}`,
+              "Accept": "application/vnd.github+json"
+            }
+          });
+          if (getRes.ok) {
+            const fileData = await getRes.json() as any;
+            sha = fileData.sha;
+          }
+        } catch (err) {
+          console.log("File does not exist yet or error reading SHA client-side:", err);
+        }
+
+        // Step 2: Push commit (base64 encoded JSON)
+        const utf8Bytes = new TextEncoder().encode(JSON.stringify(activeSite.payload, null, 2));
+        let binString = "";
+        for (let i = 0; i < utf8Bytes.length; i++) {
+          binString += String.fromCharCode(utf8Bytes[i]);
+        }
+        const contentBase64 = window.btoa(binString);
+
+        const commitBody = {
+          message: `Deploy localized landing page for subdomain: ${activeSite.subdomain}`,
+          content: contentBase64,
+          sha: sha
+        };
+
+        const putRes = await fetch(url, {
+          method: "PUT",
+          headers: {
+            "Authorization": `Bearer ${githubPat}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(commitBody)
+        });
+
+        if (!putRes.ok) {
+          const errorText = await putRes.text();
+          throw new Error(`Direct GitHub API error: ${putRes.status} - ${errorText}`);
+        }
+
+        resultData = await putRes.json();
+        success = true;
+      }
+
+      if (success) {
         updateSiteDetails({ status: 'Live on Vercel' });
-        showToast('Repository updated! Vercel redeployment triggered.', 'success');
+        showToast('Repository updated successfully! Vercel redeployment triggered.', 'success');
       } else {
-        throw new Error('Unrecognized API response status');
+        throw new Error('Could not complete GitHub deployment via proxy or client-side direct fallback.');
       }
     } catch (err: any) {
       console.error(err);
