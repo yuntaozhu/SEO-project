@@ -218,44 +218,88 @@ export default function App() {
       setIsPublicSite(true);
       setPublicSubdomain(sub);
       setPublicLoading(true);
-      
-      fetch(`${window.location.origin}/api/site/${sub}`)
-        .then(res => {
-          if (!res.ok) throw new Error(`Failed to load site data for "${sub}"`);
-          return res.json();
-        })
-        .then(data => {
-          setPublicPayload(data);
-          setPublicLoading(false);
-        })
-        .catch(err => {
-          console.warn("API load failed, falling back to localStorage:", err);
-          // Fallback to local storage for local/direct previewing
-          const savedSites = localStorage.getItem('seo_sites');
-          if (savedSites) {
-            try {
-              const parsed = JSON.parse(savedSites) as SiteItem[];
-              const matching = parsed.find(s => s.subdomain === sub);
-              if (matching && matching.payload) {
-                setPublicPayload(matching.payload);
+
+      const loadSitePayload = async () => {
+        // 1. Try Vite client-side dynamic import first (works 100% serverless in Vercel production!)
+        try {
+          const siteModules = (import.meta as any).glob('/src/data/sites/*.json');
+          const targetKey = `/src/data/sites/${sub}.json`;
+          if (siteModules[targetKey]) {
+            const mod = await siteModules[targetKey]();
+            const payload = (mod as any).default || mod;
+            if (payload && payload.site_name) {
+              setPublicPayload(payload as SEOPayload);
+              setPublicLoading(false);
+              return;
+            }
+          }
+        } catch (globErr) {
+          console.warn("Vite glob dynamic import failed, trying next methods:", globErr);
+        }
+
+        // 2. Try Local/Express API fetch
+        try {
+          const res = await fetch(`${window.location.origin}/api/site/${sub}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.site_name) {
+              setPublicPayload(data);
+              setPublicLoading(false);
+              return;
+            }
+          }
+        } catch (apiErr) {
+          console.warn("Express API load failed, trying next methods:", apiErr);
+        }
+
+        // 3. Try GitHub Raw Content fallback (for newly deployed pages before Vercel build completes)
+        const savedRepo = localStorage.getItem('settings_github_repo') || '';
+        if (savedRepo) {
+          try {
+            const githubRawUrl = `https://raw.githubusercontent.com/${savedRepo}/main/src/data/sites/${sub}.json`;
+            const res = await fetch(githubRawUrl);
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.site_name) {
+                setPublicPayload(data);
                 setPublicLoading(false);
                 return;
               }
-            } catch (e) {
-              console.error(e);
             }
+          } catch (ghErr) {
+            console.warn("GitHub Raw load failed:", ghErr);
           }
-          // If still not found, check the default pre-loaded sites
-          const matchingDefault = DEFAULT_SITES.find(s => s.subdomain === sub);
-          if (matchingDefault && matchingDefault.payload) {
-            setPublicPayload(matchingDefault.payload);
-            setPublicLoading(false);
-            return;
+        }
+
+        // 4. Fallback to localStorage (for instant local browser previewing of local drafts)
+        const savedSites = localStorage.getItem('seo_sites');
+        if (savedSites) {
+          try {
+            const parsed = JSON.parse(savedSites) as SiteItem[];
+            const matching = parsed.find(s => s.subdomain === sub);
+            if (matching && matching.payload) {
+              setPublicPayload(matching.payload);
+              setPublicLoading(false);
+              return;
+            }
+          } catch (e) {
+            console.error(e);
           }
-          
-          setPublicError(err.message || 'Error loading site');
+        }
+
+        // 5. Fallback to pre-loaded defaults
+        const matchingDefault = DEFAULT_SITES.find(s => s.subdomain === sub);
+        if (matchingDefault && matchingDefault.payload) {
+          setPublicPayload(matchingDefault.payload);
           setPublicLoading(false);
-        });
+          return;
+        }
+
+        setPublicError(`Could not load site payload for subdomain "${sub}". Make sure you have generated the content schema and deployed it.`);
+        setPublicLoading(false);
+      };
+
+      loadSitePayload();
     }
   }, []);
 
@@ -392,6 +436,17 @@ export default function App() {
     setCopiedText(id);
     showToast('Copied to clipboard!', 'success');
     setTimeout(() => setCopiedText(null), 2000);
+  };
+
+  // Helper to get robust live Vercel campaign URL bypassing wildcard DNS issues
+  const getVercelLiveUrl = (sub: string) => {
+    const dom = rootDomain ? rootDomain.trim() : 'vercel.app';
+    if (dom.includes('vercel.app')) {
+      // Direct root domain with query params, e.g. seo-project-ten.vercel.app/?site=vancouver-basement
+      return `https://${dom}/?site=${sub}`;
+    }
+    // Custom domain, e.g. vancouver-basement.my-seo-network.com
+    return `https://${sub}.${dom}`;
   };
 
   // Save Settings handler
@@ -1570,7 +1625,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                       {/* Interactive Badge Statuses */}
                       {site.status === 'Live on Vercel' && (
                         <a
-                          href={`https://${site.subdomain}.${rootDomain || 'vercel.app'}`}
+                          href={getVercelLiveUrl(site.subdomain)}
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
@@ -2051,13 +2106,13 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 </a>
                 {sites.find(s => s.id === selectedSiteId)?.status === 'Live on Vercel' && (
                   <a
-                    href={`https://${formSubdomain}.${rootDomain || 'vercel.app'}`}
+                    href={getVercelLiveUrl(formSubdomain)}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-2.5 py-1.5 hover:bg-slate-800 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 rounded-lg transition flex items-center gap-1 animate-pulse"
+                    className="px-2.5 py-1.5 hover:bg-slate-800 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 rounded-lg transition flex items-center gap-1"
                     title="Open Production Live View on Vercel"
                   >
-                    <Globe className="w-3.5 h-3.5 text-emerald-500 animate-spin-slow" />
+                    <Globe className="w-3.5 h-3.5 text-emerald-500" />
                     <span className="hidden sm:inline font-bold">View Live</span>
                   </a>
                 )}
