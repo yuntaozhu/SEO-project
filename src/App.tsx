@@ -481,7 +481,7 @@ export default function App() {
   };
 
   // Save current local draft (manual save)
-  const handleSaveLocalDraft = () => {
+  const handleSaveLocalDraft = async () => {
     updateSiteDetails({
       site_name: formSiteName,
       subdomain: formSubdomain,
@@ -492,6 +492,21 @@ export default function App() {
       blogs: formBlogs,
       status: 'Draft'
     });
+
+    // Save the payload locally to workspace filesystem if present
+    const activeSite = sites.find(s => s.id === selectedSiteId);
+    if (activeSite && activeSite.payload) {
+      try {
+        await fetch(`${window.location.origin}/api/local/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subdomain: formSubdomain, payload: activeSite.payload })
+        });
+        console.log("Saved current payload to local workspace filesystem.");
+      } catch (e) {
+        console.warn('Local save failed:', e);
+      }
+    }
     showToast('Site draft changes saved locally!', 'success');
   };
 
@@ -724,6 +739,19 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       setSites(updatedSites);
       localStorage.setItem('seo_sites', JSON.stringify(updatedSites));
       setJsonRawText(JSON.stringify(generatedPayload, null, 2));
+
+      // Automatically write to local workspace filesystem
+      try {
+        await fetch(`${window.location.origin}/api/local/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subdomain: formSubdomain, payload: generatedPayload })
+        });
+        console.log("Successfully auto-saved payload to local workspace filesystem.");
+      } catch (localSaveErr) {
+        console.warn('Local workspace save failed:', localSaveErr);
+      }
+
       showToast('SEO Payload successfully generated via Gemini!', 'success');
       setRightViewTab('preview');
     } catch (err: any) {
@@ -735,7 +763,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
   };
 
   // Real-time Raw JSON editing sync handler
-  const handleJsonTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+  const handleJsonTextChange = async (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const rawVal = e.target.value;
     setJsonRawText(rawVal);
 
@@ -744,6 +772,17 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       setJsonValidationError(null);
       // Validated. Dynamically update without setting site status to draft
       updateSiteDetails({ payload: parsed });
+
+      // Automatically write valid JSON to local workspace filesystem
+      try {
+        await fetch(`${window.location.origin}/api/local/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subdomain: formSubdomain, payload: parsed })
+        });
+      } catch (localSaveErr) {
+        console.warn('Local workspace save failed:', localSaveErr);
+      }
     } catch (err: any) {
       setJsonValidationError(err.message || 'Invalid JSON syntax');
     }

@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
+import fs from "fs";
 import { GoogleGenAI, Type } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 
@@ -183,12 +184,43 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
     }
   });
 
+  // API endpoint to save site JSON payload locally to workspace filesystem
+  app.post("/api/local/save", async (req, res) => {
+    try {
+      const { subdomain, payload } = req.body;
+      if (!subdomain || !payload) {
+        return res.status(400).json({ error: "Missing required fields: subdomain, payload" });
+      }
+
+      const localDir = path.join(process.cwd(), "src", "data", "sites");
+      await fs.promises.mkdir(localDir, { recursive: true });
+      const localPath = path.join(localDir, `${subdomain}.json`);
+      await fs.promises.writeFile(localPath, JSON.stringify(payload, null, 2), "utf8");
+
+      res.json({ success: true, message: `Successfully saved locally to ${localPath}` });
+    } catch (error: any) {
+      console.error("Local save error:", error);
+      res.status(500).json({ error: error.message || "Failed to save locally." });
+    }
+  });
+
   // Proxy endpoint to commit site JSON payload to user's GitHub repository
   app.post("/api/github/commit", async (req, res) => {
     try {
       const { pat, repo, subdomain, payload } = req.body;
       if (!pat || !repo || !subdomain || !payload) {
         return res.status(400).json({ error: "Missing required fields: pat, repo, subdomain, payload" });
+      }
+
+      // Also save locally in the workspace filesystem for persistence & local export
+      try {
+        const localDir = path.join(process.cwd(), "src", "data", "sites");
+        await fs.promises.mkdir(localDir, { recursive: true });
+        const localPath = path.join(localDir, `${subdomain}.json`);
+        await fs.promises.writeFile(localPath, JSON.stringify(payload, null, 2), "utf8");
+        console.log(`Successfully saved payload locally to ${localPath}`);
+      } catch (localWriteErr) {
+        console.error("Failed to write local file:", localWriteErr);
       }
 
       const pathInRepo = `src/data/sites/${subdomain}.json`;
