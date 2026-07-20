@@ -446,7 +446,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch('/api/generate', {
+      const response = await fetch(`${window.location.origin}/api/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -536,7 +536,7 @@ export default function App() {
     showToast('Starting secure commit proxy flow...', 'info');
 
     try {
-      const response = await fetch('/api/github/commit', {
+      const response = await fetch(`${window.location.origin}/api/github/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
