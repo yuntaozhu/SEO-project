@@ -212,6 +212,7 @@ export default function App() {
   const [githubRepo, setGithubRepo] = useState<string>('');
   const [rootDomain, setRootDomain] = useState<string>('');
   const [showKeys, setShowKeys] = useState<boolean>(false);
+  const [githubStatus, setGithubStatus] = useState<{ status: 'idle' | 'testing' | 'success' | 'error'; message: string }>({ status: 'idle', message: '' });
 
   // Split View Right Column Tabs & Toggles
   const [rightViewTab, setRightViewTab] = useState<'preview' | 'json'>('preview');
@@ -321,11 +322,78 @@ export default function App() {
 
   // Save Settings handler
   const handleSaveSettings = () => {
-    localStorage.setItem('settings_gemini_key', geminiKey);
-    localStorage.setItem('settings_github_pat', githubPat);
-    localStorage.setItem('settings_github_repo', githubRepo);
-    localStorage.setItem('settings_root_domain', rootDomain);
+    const trimmedGeminiKey = geminiKey.trim();
+    const trimmedGithubPat = githubPat.trim();
+    const trimmedGithubRepo = githubRepo.trim().replace(/^\/|\/$/g, '');
+    const trimmedRootDomain = rootDomain.trim();
+
+    setGeminiKey(trimmedGeminiKey);
+    setGithubPat(trimmedGithubPat);
+    setGithubRepo(trimmedGithubRepo);
+    setRootDomain(trimmedRootDomain);
+
+    localStorage.setItem('settings_gemini_key', trimmedGeminiKey);
+    localStorage.setItem('settings_github_pat', trimmedGithubPat);
+    localStorage.setItem('settings_github_repo', trimmedGithubRepo);
+    localStorage.setItem('settings_root_domain', trimmedRootDomain);
     showToast('Settings saved successfully!', 'success');
+  };
+
+  const testGithubConnection = async () => {
+    if (!githubPat) {
+      setGithubStatus({ status: 'error', message: 'GitHub Token is required.' });
+      return;
+    }
+    if (!githubRepo) {
+      setGithubStatus({ status: 'error', message: 'GitHub Target Repo is required.' });
+      return;
+    }
+    
+    setGithubStatus({ status: 'testing', message: 'Testing repository connection...' });
+    
+    try {
+      const cleanedRepo = githubRepo.trim().replace(/^\/|\/$/g, '');
+      const url = `https://api.github.com/repos/${cleanedRepo}`;
+      const response = await fetch(url, {
+        headers: {
+          "Authorization": `Bearer ${githubPat.trim()}`,
+          "Accept": "application/vnd.github+json"
+        }
+      });
+
+      if (response.ok) {
+        const repoData = await response.json();
+        const scopes = response.headers.get('X-OAuth-Scopes') || 'N/A';
+        const isPrivate = repoData.private ? 'Private' : 'Public';
+        setGithubStatus({
+          status: 'success',
+          message: `Success! Repo is ${isPrivate}. Token scopes: ${scopes}`
+        });
+      } else {
+        if (response.status === 404) {
+          setGithubStatus({
+            status: 'error',
+            message: `Error 404: Repository not found. Ensure repository name is exactly matching (e.g., "username/repository") and your token has the "repo" scope (Classic PAT) or "Contents: Read/Write" permission (Fine-Grained PAT).`
+          });
+        } else if (response.status === 401) {
+          setGithubStatus({
+            status: 'error',
+            message: `Error 401: Unauthorized. The token is invalid or expired.`
+          });
+        } else {
+          const errText = await response.text();
+          setGithubStatus({
+            status: 'error',
+            message: `Error ${response.status}: ${errText || 'Connection failed'}`
+          });
+        }
+      }
+    } catch (err: any) {
+      setGithubStatus({
+        status: 'error',
+        message: `Network error: ${err.message || 'Could not connect to GitHub'}`
+      });
+    }
   };
 
   // Create New Site
@@ -1064,6 +1132,33 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                     placeholder="username/repository"
                     className="w-full h-8 px-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-slate-300 focus:outline-none focus:border-indigo-500 transition-all"
                   />
+                  <div className="mt-1.5 flex flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={testGithubConnection}
+                      className="w-full h-7 bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-300 hover:text-indigo-200 text-[10px] font-medium rounded-lg border border-indigo-800/50 transition flex items-center justify-center gap-1"
+                    >
+                      {githubStatus.status === 'testing' ? (
+                        <>
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Testing Connection...
+                        </>
+                      ) : (
+                        'Test GitHub Connection'
+                      )}
+                    </button>
+                    {githubStatus.message && (
+                      <div className={`p-1.5 rounded border text-[9px] leading-normal font-medium ${
+                        githubStatus.status === 'success'
+                          ? 'bg-emerald-950/50 border-emerald-900/50 text-emerald-400'
+                          : githubStatus.status === 'error'
+                            ? 'bg-rose-950/50 border-rose-900/50 text-rose-400'
+                            : 'bg-slate-900 border-slate-800 text-slate-400'
+                      }`}>
+                        {githubStatus.message}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* ROOT DOMAIN */}
