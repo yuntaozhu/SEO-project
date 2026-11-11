@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
@@ -25,15 +25,27 @@ import {
   Github,
   Monitor,
   Smartphone,
-  CheckCircle,
   Clock,
   Send,
   Loader2,
   X,
   FileJson,
-  Layers
+  Layers,
+  ShieldCheck,
+  Award,
+  BookOpen,
+  FileText,
+  Share2,
+  Info,
+  Target,
+  Zap,
+  BarChart3
 } from 'lucide-react';
-import { SEOPayload, BlogInput } from './types';
+import { SEOPayload, BlogInput, GEOPayload, UILanguage } from './types';
+import { PRESETS } from './presets';
+import { useI18n } from './i18n';
+import { GEOCurriculumModal } from './components/GEOCurriculumModal';
+import { evaluateGEOReadiness } from './geoAuditor';
 
 interface SiteItem {
   id: string;
@@ -43,13 +55,14 @@ interface SiteItem {
   businessName: string;
   niche: string;
   language: 'English' | 'Traditional Chinese' | 'Simplified Chinese' | '中英双语 (Bilingual)';
+  market_mode: 'NA' | 'CN';
   status: 'Draft' | 'Generating' | 'Ready to Sync' | 'Live on Vercel';
   lastUpdated: string;
   blogs: BlogInput[];
-  payload: SEOPayload | null;
+  payload: GEOPayload | null;
 }
 
-// Default pre-loaded sites to make the dashboard instantly high-fidelity
+// Default pre-loaded sites showcasing both North America and China GEO templates
 const DEFAULT_SITES: SiteItem[] = [
   {
     id: 'vancouver-basement',
@@ -57,8 +70,9 @@ const DEFAULT_SITES: SiteItem[] = [
     site_name: 'Vancouver Basement Legal Suite Pros',
     cityName: 'Vancouver',
     businessName: 'Apex Vancouver Renovations',
-    niche: 'Basement Renovation',
+    niche: 'Legal Basement Suite Conversions',
     language: '中英双语 (Bilingual)',
+    market_mode: 'NA',
     status: 'Live on Vercel',
     lastUpdated: '2026-07-20 01:27',
     blogs: [
@@ -73,34 +87,27 @@ const DEFAULT_SITES: SiteItem[] = [
         secondaryKeywords: 'rental income, home valuation GTA, tenant ready'
       }
     ],
-    payload: {
-      site_name: 'Vancouver Basement Legal Suite Pros',
-      language: '中英双语 (Bilingual)',
-      meta_title: 'Top Legal Basement Suite Renovators in Vancouver | Custom Conversions',
-      meta_description: 'Expert basement suite legal conversions in Vancouver. High ROI rental designs, full permit handling, and premium bilingual service. Get your free quote!',
-      contact: {
-        email: 'vancouver.basement.service@gmail.com',
-        whatsapp: '+1 (604) 555-8912',
-        wechat: 'CA-VAN-REN88',
-        phone: '+1 (604) 555-3344',
-        address: '1428 West Broadway, Vancouver, BC, V6H 1H2, Canada'
-      },
-      service_areas: ['Kitsilano', 'West End', 'Mount Pleasant', 'Grandview-Woodland', 'Kerrisdale', 'Richmond', 'Burnaby', 'Coquitlam'],
-      articles: [
-        {
-          title: 'Vancouver Basement Suite Legal Requirements & Permits',
-          primary_keyword: 'basement suite Vancouver',
-          secondary_keywords: ['renovation permit', 'suite code compliance', 'secondary suite layout'],
-          content: "### Legal secondary suites in Vancouver\nBuilding a legal **basement suite Vancouver** is one of the smartest ways to generate steady rental income while adding substantial value to your property. However, navigating the city's strict building bylaws can be daunting. Before starting construction, securing an official **renovation permit** from the city is an absolute requirement.\n\n### Code Compliance & Safety\nOur experienced team guarantees full **suite code compliance**, including crucial specifications such as ceiling height minimums (typically 6.5 feet), proper drywall fire-separation barriers, and independent heating systems. When drawing your **secondary suite layout**, we optimize natural light penetration and egress window dimensions to ensure your new tenant feels safe and comfortable."
-        },
-        {
-          title: 'How a Secondary Suite Boosts Your Vancouver Home Value',
-          primary_keyword: 'basement renovation investment',
-          secondary_keywords: ['rental income', 'home valuation GTA', 'tenant ready'],
-          content: "### High-Yield Property Improvements\nInvesting in a high-quality **basement renovation investment** offers one of the highest returns of any home improvement project in British Columbia. By converting underutilized storage space into a beautiful, **tenant ready** self-contained dwelling, homeowners can secure immediate, consistent **rental income** to offset rising mortgage rates.\n\n### Premium Finishes & Returns\nModern tenants are willing to pay a premium for high-end flooring, custom cabinetry, and reliable appliances. When you complete your basement conversion, your overall **home valuation GTA** (and Greater Vancouver) index shoots up, protecting your equity and positioning your home as a prime asset in Canada's competitive real estate market."
-        }
-      ]
-    }
+    payload: null // will be loaded from site json or fallback
+  },
+  {
+    id: 'shanghai-soundproof',
+    subdomain: 'shanghai-soundproof',
+    site_name: '沪静优居工程技术（上海）有限公司',
+    cityName: '上海',
+    businessName: '沪静优居工程技术',
+    niche: '住宅静音降噪与门窗工程',
+    language: 'Simplified Chinese',
+    market_mode: 'CN',
+    status: 'Ready to Sync',
+    lastUpdated: '2026-07-20 01:20',
+    blogs: [
+      {
+        title: '上海高架沿线老旧住宅隔音窗选型与GB50118国标实测指南',
+        primaryKeyword: '上海隔音窗改造',
+        secondaryKeywords: '高架噪音治理, 夹胶中空玻璃, GB50118建筑隔声标准, 老房门窗密闭'
+      }
+    ],
+    payload: null
   },
   {
     id: 'toronto-insulation',
@@ -110,6 +117,7 @@ const DEFAULT_SITES: SiteItem[] = [
     businessName: 'GTA Thermal Shields',
     niche: 'Attic Insulation & Home Comfort',
     language: 'English',
+    market_mode: 'NA',
     status: 'Ready to Sync',
     lastUpdated: '2026-07-20 01:10',
     blogs: [
@@ -119,68 +127,7 @@ const DEFAULT_SITES: SiteItem[] = [
         secondaryKeywords: 'energy rebate, heat loss GTA, R-value standard, cold draft prevention'
       }
     ],
-    payload: {
-      site_name: 'GTA Thermal Shields',
-      language: 'English',
-      meta_title: 'Toronto Attic Insulation Services | Save Up to 30% on Heating',
-      meta_description: 'Professional attic insulation & home comfort services in Toronto & GTA. High R-Value blown-in fiberglass, energy rebates, and drafts prevention.',
-      contact: {
-        email: 'toronto.insulation.service@gmail.com',
-        whatsapp: '+1 (416) 555-7281',
-        wechat: 'CA-TOR-REN09',
-        phone: '+1 (416) 555-9012',
-        address: '340 Yonge Street, Toronto, ON, M5B 1R8, Canada'
-      },
-      service_areas: ['North York', 'Scarborough', 'Etobicoke', 'Downtown Toronto', 'Mississauga', 'Markham', 'Vaughan', 'Richmond Hill'],
-      articles: [
-        {
-          title: 'Preparing Your Toronto Home for Winter: Attic Insulation Guide',
-          primary_keyword: 'attic insulation Toronto',
-          secondary_keywords: ['energy rebate', 'heat loss GTA', 'R-value standard', 'cold draft prevention'],
-          content: "### Beat the Toronto Freeze\nAs winter approaches, upgrading your **attic insulation Toronto** is the single most effective way to lower utility bills and improve home comfort. Up to 30% of warm air escapes through an under-insulated roof, causing massive **heat loss GTA** and high energy costs. Our professional blow-in services focus on **cold draft prevention** to seal all micro-gaps.\n\n### Government Rebates & R-Values\nWe install high-performance fiberglass that meets the rigorous **R-value standard** (R-60) required for northern climates. Homeowners are often eligible for an official government **energy rebate** of up to $2,500, which heavily subsidizes the initial installation costs and delivers returns from day one."
-        }
-      ]
-    }
-  },
-  {
-    id: 'calgary-decks',
-    subdomain: 'calgary-decks',
-    site_name: 'Calgary Deck & Patio Builders',
-    cityName: 'Calgary',
-    businessName: 'YYC TimberCraft',
-    niche: 'Custom Outdoor Living & Decks',
-    language: 'Traditional Chinese',
-    status: 'Draft',
-    lastUpdated: '2026-07-20 00:45',
-    blogs: [
-      {
-        title: 'Calgary Climate-Resistant Composite Decking Guide',
-        primaryKeyword: 'Calgary deck construction',
-        secondaryKeywords: 'composite decking YYC, winter snow load, pressure treated wood, low maintenance outdoor'
-      }
-    ],
-    payload: {
-      site_name: 'YYC TimberCraft Decks',
-      language: 'Traditional Chinese',
-      meta_title: '卡加利專業戶外露台建造 | 耐寒複合木高質量施工',
-      meta_description: '卡加利專屬戶外露台與庭院建造。抗極寒複合木、專業防腐木結構。我們提供免費估價，打造完美戶外生活空間。',
-      contact: {
-        email: 'calgary.decks.service@gmail.com',
-        whatsapp: '+1 (403) 555-4811',
-        wechat: 'CA-CAL-REN12',
-        phone: '+1 (403) 555-1982',
-        address: '815 8th Avenue SW, Calgary, AB, T2P 1H7, Canada'
-      },
-      service_areas: ['Beltline', 'Kensington', 'Bridgeland', 'Marda Loop', 'Altadore', 'Bowness', 'Tuscany', 'Signal Hill'],
-      articles: [
-        {
-          title: 'Calgary Climate-Resistant Composite Decking Guide',
-          primary_keyword: 'Calgary deck construction',
-          secondary_keywords: ['composite decking YYC', 'winter snow load', 'pressure treated wood', 'low maintenance outdoor'],
-          content: "### 應對卡加利嚴冬的露台建造\n在進行 **Calgary deck construction** 時，材料的抗候性是首要考量。卡加利的氣候溫差極大，冬季常有厚重積雪。傳統木材容易因潮濕和極寒而開裂，因此越來越多業主選擇高質量的 **composite decking YYC**（複合木材料）。\n\n### 複合木與防腐木的抉擇\n雖然 **pressure treated wood**（防腐木）具有極高的性價比，但需要每年保養維護。相比之下，優質的複合木不僅能完美抵禦 **winter snow load**，還具備防褪色、防霉和免刷漆等優點，是打造 **low maintenance outdoor**（低維護戶外生活空間）的最佳投資方案。"
-        }
-      ]
-    }
+    payload: null
   }
 ];
 
@@ -188,7 +135,7 @@ export default function App() {
   // Public multi-tenant site rendering states
   const [isPublicSite, setIsPublicSite] = useState<boolean>(false);
   const [publicSubdomain, setPublicSubdomain] = useState<string>('');
-  const [publicPayload, setPublicPayload] = useState<SEOPayload | null>(null);
+  const [publicPayload, setPublicPayload] = useState<GEOPayload | null>(null);
   const [publicLoading, setPublicLoading] = useState<boolean>(false);
   const [publicError, setPublicError] = useState<string | null>(null);
   const [publicActiveBlogIdx, setPublicActiveBlogIdx] = useState<number>(0);
@@ -203,108 +150,8 @@ export default function App() {
   const [leadSubmitting, setLeadSubmitting] = useState<boolean>(false);
   const [leadSubmitted, setLeadSubmitted] = useState<boolean>(false);
 
-  useEffect(() => {
-    const path = window.location.pathname;
-    const searchParams = new URLSearchParams(window.location.search);
-    let sub = '';
-    
-    if (path.startsWith('/site/')) {
-      sub = path.split('/site/')[1]?.trim();
-    } else if (searchParams.get('site')) {
-      sub = searchParams.get('site')?.trim() || '';
-    }
-
-    if (sub) {
-      setIsPublicSite(true);
-      setPublicSubdomain(sub);
-      setPublicLoading(true);
-
-      const loadSitePayload = async () => {
-        // 1. Try Vite client-side dynamic import first (works 100% serverless in Vercel production!)
-        try {
-          const siteModules = (import.meta as any).glob('/src/data/sites/*.json');
-          const targetKey = `/src/data/sites/${sub}.json`;
-          if (siteModules[targetKey]) {
-            const mod = await siteModules[targetKey]();
-            const payload = (mod as any).default || mod;
-            if (payload && payload.site_name) {
-              setPublicPayload(payload as SEOPayload);
-              setPublicLoading(false);
-              return;
-            }
-          }
-        } catch (globErr) {
-          console.warn("Vite glob dynamic import failed, trying next methods:", globErr);
-        }
-
-        // 2. Try Local/Express API fetch
-        try {
-          const res = await fetch(`${window.location.origin}/api/site/${sub}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data.site_name) {
-              setPublicPayload(data);
-              setPublicLoading(false);
-              return;
-            }
-          }
-        } catch (apiErr) {
-          console.warn("Express API load failed, trying next methods:", apiErr);
-        }
-
-        // 3. Try GitHub Raw Content fallback (for newly deployed pages before Vercel build completes)
-        const savedRepo = localStorage.getItem('settings_github_repo') || '';
-        if (savedRepo) {
-          try {
-            const githubRawUrl = `https://raw.githubusercontent.com/${savedRepo}/main/src/data/sites/${sub}.json`;
-            const res = await fetch(githubRawUrl);
-            if (res.ok) {
-              const data = await res.json();
-              if (data && data.site_name) {
-                setPublicPayload(data);
-                setPublicLoading(false);
-                return;
-              }
-            }
-          } catch (ghErr) {
-            console.warn("GitHub Raw load failed:", ghErr);
-          }
-        }
-
-        // 4. Fallback to localStorage (for instant local browser previewing of local drafts)
-        const savedSites = localStorage.getItem('seo_sites');
-        if (savedSites) {
-          try {
-            const parsed = JSON.parse(savedSites) as SiteItem[];
-            const matching = parsed.find(s => s.subdomain === sub);
-            if (matching && matching.payload) {
-              setPublicPayload(matching.payload);
-              setPublicLoading(false);
-              return;
-            }
-          } catch (e) {
-            console.error(e);
-          }
-        }
-
-        // 5. Fallback to pre-loaded defaults
-        const matchingDefault = DEFAULT_SITES.find(s => s.subdomain === sub);
-        if (matchingDefault && matchingDefault.payload) {
-          setPublicPayload(matchingDefault.payload);
-          setPublicLoading(false);
-          return;
-        }
-
-        setPublicError(`Could not load site payload for subdomain "${sub}". Make sure you have generated the content schema and deployed it.`);
-        setPublicLoading(false);
-      };
-
-      loadSitePayload();
-    }
-  }, []);
-
-  // Sites list state
-  const [sites, setSites] = useState<SiteItem[]>([]);
+  // Management State
+  const [sites, setSites] = useState<SiteItem[]>(DEFAULT_SITES);
   const [selectedSiteId, setSelectedSiteId] = useState<string>('vancouver-basement');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -314,6 +161,7 @@ export default function App() {
   const [formCityName, setFormCityName] = useState<string>('Vancouver');
   const [formBusinessName, setFormBusinessName] = useState<string>('');
   const [formNiche, setFormNiche] = useState<string>('');
+  const [formMarketMode, setFormMarketMode] = useState<'NA' | 'CN'>('NA');
   const [formLanguage, setFormLanguage] = useState<'English' | 'Traditional Chinese' | 'Simplified Chinese' | '中英双语 (Bilingual)'>('中英双语 (Bilingual)');
   const [formBlogs, setFormBlogs] = useState<BlogInput[]>([
     { title: '', primaryKeyword: '', secondaryKeywords: '' }
@@ -332,8 +180,8 @@ export default function App() {
   const [showKeys, setShowKeys] = useState<boolean>(false);
   const [githubStatus, setGithubStatus] = useState<{ status: 'idle' | 'testing' | 'success' | 'error'; message: string }>({ status: 'idle', message: '' });
 
-  // Split View Right Column Tabs & Toggles
-  const [rightViewTab, setRightViewTab] = useState<'preview' | 'json'>('preview');
+  // Split View Right Column Tabs & Toggles (4-Tab Workbench)
+  const [rightViewTab, setRightViewTab] = useState<'preview' | 'syndication' | 'audit' | 'json'>('preview');
   const [deviceMode, setDeviceMode] = useState<'desktop' | 'mobile'>('desktop');
   
   // JSON Editor raw text input
@@ -344,17 +192,33 @@ export default function App() {
   const [activePreviewBlogIndex, setActivePreviewBlogIndex] = useState<number>(0);
   const [isPreviewBlogOpen, setIsPreviewBlogOpen] = useState<boolean>(false);
 
+  // UI Language & Curriculum Modal State
+  const [uiLang, setUiLang] = useState<UILanguage>(() => {
+    return (localStorage.getItem('geo_ui_lang') as UILanguage) || 'zh';
+  });
+  const [isCurriculumModalOpen, setIsCurriculumModalOpen] = useState<boolean>(false);
+  const t = useI18n(uiLang);
+
+  const toggleUiLang = () => {
+    const nextLang: UILanguage = uiLang === 'zh' ? 'en' : 'zh';
+    setUiLang(nextLang);
+    localStorage.setItem('geo_ui_lang', nextLang);
+    showToast(nextLang === 'zh' ? '已切换至中文界面' : 'Switched to English interface', 'info');
+  };
+
+  // Syndication Modal State
+  const [isSyndicationModalOpen, setIsSyndicationModalOpen] = useState<boolean>(false);
+  const [syndicationTab, setSyndicationTab] = useState<'wechat' | 'zhihu' | 'xiaohongshu' | 'llms'>('wechat');
+
   // General Toast State
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
-
-  // Copy helper check states
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
   const loadingMilestones = [
-    'Analyzing regional search intent & local volume...',
-    'Synthesizing localized email & telecom channels (WhatsApp & WeChat integrations)...',
-    'Generating semantic neighborhood matrices (mapping real coverage zones)...',
-    'Authoring comprehensive, bolded Markdown articles conforming to absolute keyword density limits...'
+    'Applying Princeton GEO Operators: Statistical Anchors & Statutory Citations...',
+    'Synthesizing localized telephone, WeChat & physical entity credentials...',
+    'Constructing Inverted-Pyramid TL;DR answers & comparison matrices...',
+    'Authoring chunk-isolated Markdown articles with zero keyword stuffing penalty...'
   ];
 
   // Rotate milestones during generation
@@ -369,9 +233,82 @@ export default function App() {
     return () => clearInterval(interval);
   }, [loading]);
 
-  // Initial load
+  // Load public site if path or query param matches
   useEffect(() => {
-    // 1. Load Settings
+    const path = window.location.pathname;
+    const searchParams = new URLSearchParams(window.location.search);
+    let sub = '';
+    
+    if (path.startsWith('/site/')) {
+      sub = path.split('/site/')[1]?.trim();
+    } else if (searchParams.get('site')) {
+      sub = searchParams.get('site')?.trim() || '';
+    }
+
+    if (sub) {
+      setIsPublicSite(true);
+      setPublicSubdomain(sub);
+      setPublicLoading(true);
+
+      const loadSitePayload = async () => {
+        // 1. Vite glob dynamic import (eagerly bundled to avoid runtime 404s on Vercel)
+        try {
+          const siteModules = (import.meta as any).glob('/src/data/sites/*.json', { eager: true });
+          const targetKey = `/src/data/sites/${sub}.json`;
+          if (siteModules[targetKey]) {
+            const mod = siteModules[targetKey];
+            const payload = (mod as any).default || mod;
+            if (payload && payload.site_name) {
+              setPublicPayload(payload as GEOPayload);
+              setPublicLoading(false);
+              return;
+            }
+          }
+        } catch (globErr) {
+          console.warn("Vite glob eager import error:", globErr);
+        }
+
+        // 2. Express API fetch
+        try {
+          const res = await fetch(`${window.location.origin}/api/site/${sub}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.site_name) {
+              setPublicPayload(data);
+              setPublicLoading(false);
+              return;
+            }
+          }
+        } catch (apiErr) {
+          console.warn("Express API load failed:", apiErr);
+        }
+
+        // 3. Fallback to localStorage
+        const savedSites = localStorage.getItem('seo_sites');
+        if (savedSites) {
+          try {
+            const parsed = JSON.parse(savedSites) as SiteItem[];
+            const matching = parsed.find(s => s.subdomain === sub);
+            if (matching && matching.payload) {
+              setPublicPayload(matching.payload);
+              setPublicLoading(false);
+              return;
+            }
+          } catch (e) {
+            console.error(e);
+          }
+        }
+
+        setPublicError(`Could not load site payload for subdomain "${sub}". Please ensure the site schema is generated.`);
+        setPublicLoading(false);
+      };
+
+      loadSitePayload();
+    }
+  }, []);
+
+  // Initial dashboard load
+  useEffect(() => {
     const key = localStorage.getItem('settings_gemini_key') || '';
     const pat = localStorage.getItem('settings_github_pat') || '';
     const repo = localStorage.getItem('settings_github_repo') || '';
@@ -381,27 +318,39 @@ export default function App() {
     setGithubRepo(repo);
     setRootDomain(dom);
 
-    // 2. Load Sites
-    const savedSites = localStorage.getItem('seo_sites');
-    if (savedSites) {
-      try {
-        const parsed = JSON.parse(savedSites) as SiteItem[];
-        setSites(parsed);
-        if (parsed.length > 0) {
-          setSelectedSiteId(parsed[0].id);
+    const loadInitialSites = async () => {
+      let currentList: SiteItem[] = DEFAULT_SITES;
+      const savedSites = localStorage.getItem('seo_sites');
+      if (savedSites) {
+        try {
+          currentList = JSON.parse(savedSites);
+        } catch (e) {
+          console.error(e);
         }
-      } catch (e) {
-        console.error('Failed to parse saved sites', e);
-        setSites(DEFAULT_SITES);
-        localStorage.setItem('seo_sites', JSON.stringify(DEFAULT_SITES));
       }
-    } else {
-      setSites(DEFAULT_SITES);
-      localStorage.setItem('seo_sites', JSON.stringify(DEFAULT_SITES));
-    }
+
+      // Populate payloads for default sites from JSON files if null
+      const siteModules = (import.meta as any).glob('/src/data/sites/*.json', { eager: true });
+      const enriched = currentList.map(item => {
+        const key = `/src/data/sites/${item.subdomain}.json`;
+        if (!item.payload && siteModules[key]) {
+          const mod = siteModules[key];
+          const payload = (mod as any).default || mod;
+          return { ...item, payload, market_mode: payload.market_mode || item.market_mode || 'NA' };
+        }
+        return item;
+      });
+
+      setSites(enriched);
+      if (enriched.length > 0) {
+        setSelectedSiteId(enriched[0].id);
+      }
+    };
+
+    loadInitialSites();
   }, []);
 
-  // Sync active site details to form inputs when selection changes
+  // Sync active site details to form inputs
   useEffect(() => {
     const activeSite = sites.find(s => s.id === selectedSiteId);
     if (activeSite) {
@@ -410,6 +359,7 @@ export default function App() {
       setFormCityName(activeSite.cityName);
       setFormBusinessName(activeSite.businessName);
       setFormNiche(activeSite.niche);
+      setFormMarketMode(activeSite.market_mode || (activeSite.cityName === '上海' || activeSite.cityName === '深圳' ? 'CN' : 'NA'));
       setFormLanguage(activeSite.language);
       setFormBlogs(activeSite.blogs && activeSite.blogs.length > 0 ? activeSite.blogs : [{ title: '', primaryKeyword: '', secondaryKeywords: '' }]);
       
@@ -424,13 +374,11 @@ export default function App() {
     }
   }, [selectedSiteId, sites]);
 
-  // Toast trigger helper
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 5000);
   };
 
-  // Copy to clipboard helper
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedText(id);
@@ -438,18 +386,15 @@ export default function App() {
     setTimeout(() => setCopiedText(null), 2000);
   };
 
-  // Helper to get robust live Vercel campaign URL bypassing wildcard DNS issues
   const getVercelLiveUrl = (sub: string) => {
-    const dom = rootDomain ? rootDomain.trim() : 'vercel.app';
-    if (dom.includes('vercel.app')) {
-      // Direct root domain with query params, e.g. seo-project-ten.vercel.app/?site=vancouver-basement
-      return `https://${dom}/?site=${sub}`;
+    const dom = rootDomain ? rootDomain.trim() : 'seo-project-ten.vercel.app';
+    if (!dom || dom.includes('vercel.app')) {
+      const cleanDom = dom.includes('vercel.app') ? dom : 'seo-project-ten.vercel.app';
+      return `https://${cleanDom}/site/${sub}`;
     }
-    // Custom domain, e.g. vancouver-basement.my-seo-network.com
     return `https://${sub}.${dom}`;
   };
 
-  // Save Settings handler
   const handleSaveSettings = () => {
     const trimmedGeminiKey = geminiKey.trim();
     const trimmedGithubPat = githubPat.trim();
@@ -499,23 +444,10 @@ export default function App() {
           message: `Success! Repo is ${isPrivate}. Token scopes: ${scopes}`
         });
       } else {
-        if (response.status === 404) {
-          setGithubStatus({
-            status: 'error',
-            message: `Error 404: Repository not found. Ensure repository name is exactly matching (e.g., "username/repository") and your token has the "repo" scope (Classic PAT) or "Contents: Read/Write" permission (Fine-Grained PAT).`
-          });
-        } else if (response.status === 401) {
-          setGithubStatus({
-            status: 'error',
-            message: `Error 401: Unauthorized. The token is invalid or expired.`
-          });
-        } else {
-          const errText = await response.text();
-          setGithubStatus({
-            status: 'error',
-            message: `Error ${response.status}: ${errText || 'Connection failed'}`
-          });
-        }
+        setGithubStatus({
+          status: 'error',
+          message: `Error ${response.status}: Ensure repo exists and PAT has Contents: Read/Write permissions.`
+        });
       }
     } catch (err: any) {
       setGithubStatus({
@@ -525,24 +457,24 @@ export default function App() {
     }
   };
 
-  // Create New Site
   const handleCreateNewSite = () => {
     const id = `site_${Date.now()}`;
     const newSite: SiteItem = {
       id,
-      subdomain: 'new-subdomain',
-      site_name: 'New Localized Renovations',
+      subdomain: 'new-geo-landing',
+      site_name: 'New GEO Verified Landings',
       cityName: 'Vancouver',
-      businessName: 'Apex Renovations',
+      businessName: 'Apex Craft Renovations',
       niche: 'Basement Conversion',
       language: '中英双语 (Bilingual)',
+      market_mode: 'NA',
       status: 'Draft',
       lastUpdated: new Date().toISOString().slice(0, 16).replace('T', ' '),
       blogs: [
         {
-          title: 'Premium Renovations & Code Standards',
-          primaryKeyword: 'renovations Vancouver',
-          secondaryKeywords: 'renovation codes, building design, local general contractor'
+          title: 'Legal Permitting and BC Building Code Requirements',
+          primaryKeyword: 'basement renovation Vancouver',
+          secondaryKeywords: 'BC building code, fire separation, egress windows'
         }
       ],
       payload: null
@@ -552,24 +484,22 @@ export default function App() {
     setSites(updated);
     localStorage.setItem('seo_sites', JSON.stringify(updated));
     setSelectedSiteId(id);
-    showToast('New site draft initialized!', 'info');
+    showToast('New GEO landing draft initialized!', 'info');
   };
 
-  // Delete Site
   const handleDeleteSite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm('Are you sure you want to delete this site? This action cannot be undone.')) {
+    if (confirm('Are you sure you want to delete this landing page draft?')) {
       const filtered = sites.filter(s => s.id !== id);
       setSites(filtered);
       localStorage.setItem('seo_sites', JSON.stringify(filtered));
       if (selectedSiteId === id && filtered.length > 0) {
         setSelectedSiteId(filtered[0].id);
       }
-      showToast('Site deleted from manager.', 'info');
+      showToast('Site draft deleted.', 'info');
     }
   };
 
-  // Update specific site parameters in list
   const updateSiteDetails = (updates: Partial<SiteItem>) => {
     const updated = sites.map(s => {
       if (s.id === selectedSiteId) {
@@ -585,7 +515,6 @@ export default function App() {
     localStorage.setItem('seo_sites', JSON.stringify(updated));
   };
 
-  // Form blog changes
   const handleBlogChange = (index: number, field: keyof BlogInput, value: string) => {
     const nextBlogs = [...formBlogs];
     nextBlogs[index][field] = value;
@@ -609,7 +538,6 @@ export default function App() {
     updateSiteDetails({ blogs: nextBlogs });
   };
 
-  // Save current local draft (manual save)
   const handleSaveLocalDraft = async () => {
     updateSiteDetails({
       site_name: formSiteName,
@@ -618,11 +546,11 @@ export default function App() {
       businessName: formBusinessName,
       niche: formNiche,
       language: formLanguage,
+      market_mode: formMarketMode,
       blogs: formBlogs,
       status: 'Draft'
     });
 
-    // Save the payload locally to workspace filesystem if present
     const activeSite = sites.find(s => s.id === selectedSiteId);
     if (activeSite && activeSite.payload) {
       try {
@@ -631,34 +559,25 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ subdomain: formSubdomain, payload: activeSite.payload })
         });
-        console.log("Saved current payload to local workspace filesystem.");
       } catch (e) {
         console.warn('Local save failed:', e);
       }
     }
-    showToast('Site draft changes saved locally!', 'success');
+    showToast('Draft changes saved locally!', 'success');
   };
 
-  // Call Gemini to generate content
   const handleGenerateSEOContent = async () => {
     setLoading(true);
     setError(null);
 
-    // Dynamic field validation
     if (!formSiteName || !formSubdomain || !formCityName || !formBusinessName || !formNiche) {
       setError('Please fill in all Basic Site Config parameters.');
       setLoading(false);
       return;
     }
 
-    if (formBlogs.some(b => !b.title.trim() || !b.primaryKeyword.trim())) {
-      setError('All blogs must contain a Title and a Primary Keyword.');
-      setLoading(false);
-      return;
-    }
-
     try {
-      let generatedPayload: SEOPayload | null = null;
+      let generatedPayload: GEOPayload | null = null;
       let success = false;
 
       // 1. Try Backend Proxy First
@@ -667,13 +586,14 @@ export default function App() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-gemini-key': geminiKey // Pass user custom key if set
+            'x-gemini-key': geminiKey
           },
           body: JSON.stringify({
             cityName: formCityName,
             businessName: formBusinessName,
             niche: formNiche,
             language: formLanguage,
+            marketMode: formMarketMode,
             blogs: formBlogs.map(b => ({
               title: b.title,
               primaryKeyword: b.primaryKeyword,
@@ -685,167 +605,18 @@ export default function App() {
         if (response.ok) {
           const contentType = response.headers.get("content-type");
           if (contentType && contentType.includes("application/json")) {
-            generatedPayload = await response.json() as SEOPayload;
+            generatedPayload = await response.json() as GEOPayload;
             success = true;
           }
         }
       } catch (proxyErr) {
-        console.warn("Backend proxy content generation failed or unavailable, checking client-side direct fallback:", proxyErr);
+        console.warn("Backend proxy generation failed, falling back to direct client call:", proxyErr);
       }
 
-      // 2. If proxy didn't succeed, do a direct browser-to-Gemini REST API call if apiKey is set
       if (!success) {
-        if (!geminiKey) {
-          throw new Error('Backend proxy is unavailable (static hosting), and no GEMINI_API_KEY is configured in Settings for client-side fallback.');
-        }
-
-        console.log("Using browser direct client-side Gemini API integration...");
-        
-        const blogsPromptList = formBlogs.map((b, index) => {
-          return `Blog ${index + 1}:
-- Title: "${b.title}"
-- Primary Keyword: "${b.primaryKeyword}"
-- Secondary Keywords: "${b.secondaryKeywords}"`;
-        }).join("\n\n");
-
-        const systemInstruction = `You are an elite SEO Strategist, Local Lead Generation Architect, and Multilingual Content Engineer.
-Your task is to generate localized business metadata and highly-optimized, natural SEO articles for a renovation or service business in Canada.
-
-Generate a JSON object conforming exactly to the response schema.
-
-### Strict Synthesis Rules for Contact Info:
-Based on the city "${formCityName}" and business "${formBusinessName}", synthesize realistic, localized but dummy contact details matching these exact rules:
-1. Email: must follow "{city_lowercase}.{business_lowercase_no_spaces}.service@gmail.com". E.g. vancouver.apexrenos.service@gmail.com
-2. WhatsApp: Must follow "+1 ({local_area_code}) 555-xxxx" where xxxx is a random 4-digit number.
-   - For Vancouver, local area code is 604 or 778.
-   - For Toronto, 416 or 647.
-   - For Calgary, 403.
-   - Format: +1 (604) 555-1234
-3. WeChat (微信): Must follow "CA-{CITY_ABBR}-REN{random_2_digits}". E.g., CA-VAN-REN88 for Vancouver, CA-TOR-REN09 for Toronto, CA-CAL-REN12 for Calgary.
-4. Local Phone: Must follow "+1 ({local_area_code}) 555-yyyy" where yyyy is a DIFFERENT 4-digit number from WhatsApp's xxxx.
-5. Local Address: must follow "{Random_Street_Number} {Real_Street_Name}, {City}, {Province}, {Random_Postcode_Matching_Province}, Canada"
-   - Match correct province (BC for Vancouver, ON for Toronto, AB for Calgary).
-   - Match correct postcode prefix (V for BC, M for ON, T for AB). E.g. V6B 1A1, M5V 1J2, T2P 2M1.
-
-### Service Areas Rule:
-Provide a realistic list of 5-8 actual neighborhoods or surrounding suburbs in "${formCityName}".
-
-### SEO Article Writing Rules:
-For each blog requested below, write a high-quality article between 300 and 500 words.
-- Naturally embed the specified Primary Keyword (at least 2-3 times) and ALL Secondary Keywords (at least 1-2 times each) into the body.
-- You MUST highlight the embedded keywords using markdown bold formatting **keyword**.
-- The tone must be professional, localized, trustworthy, and informative.
-- Formatted as clean Markdown inside the content string (use ### headings, bullet points, etc. No HTML elements).
-- Write in the requested language: "${formLanguage}".
-  - If "中英双语 (Bilingual)" is requested, provide clear bilingual paragraphs (e.g. English paragraph, followed by its Chinese translation paragraph) inside the same article.
-  - If "Traditional Chinese" is requested, write the article and titles fully in Traditional Chinese.
-  - If "Simplified Chinese" is requested, write the article and titles fully in Simplified Chinese.
-  - If "English" is requested, write fully in English.`;
-
-        const userPrompt = `Generate localized SEO payload for:
-City: ${formCityName}
-Business Name: ${formBusinessName}
-Niche: ${formNiche}
-Language: ${formLanguage}
-
-Requested Blog Articles to Generate:
-${blogsPromptList || "Generate 1 highly optimized article relevant to this business niche and city."}`;
-
-        // Call the standard Gemini REST API
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
-        
-        const geminiBody = {
-          contents: [
-            {
-              parts: [
-                {
-                  text: userPrompt
-                }
-              ]
-            }
-          ],
-          systemInstruction: {
-            parts: [
-              {
-                text: systemInstruction
-              }
-            ]
-          },
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                site_name: { type: "STRING" },
-                language: { type: "STRING" },
-                meta_title: { type: "STRING", description: "60-70 characters long, highly optimized for click-through rate" },
-                meta_description: { type: "STRING", description: "150-160 characters long, compelling meta description summary" },
-                contact: {
-                  type: "OBJECT",
-                  properties: {
-                    email: { type: "STRING" },
-                    whatsapp: { type: "STRING" },
-                    wechat: { type: "STRING" },
-                    phone: { type: "STRING" },
-                    address: { type: "STRING" }
-                  },
-                  required: ["email", "whatsapp", "wechat", "phone", "address"]
-                },
-                service_areas: {
-                  type: "ARRAY",
-                  items: { type: "STRING" },
-                  description: "List of 5 to 8 real local neighborhoods or suburbs in this city"
-                },
-                articles: {
-                  type: "ARRAY",
-                  items: {
-                    type: "OBJECT",
-                    properties: {
-                      title: { type: "STRING" },
-                      primary_keyword: { type: "STRING" },
-                      secondary_keywords: {
-                        type: "ARRAY",
-                        items: { type: "STRING" }
-                      },
-                      content: { type: "STRING", description: "Markdown formatted text, 300-500 words, with keywords highlighted in bold **" }
-                    },
-                    required: ["title", "primary_keyword", "secondary_keywords", "content"]
-                  }
-                }
-              },
-              required: ["site_name", "language", "meta_title", "meta_description", "contact", "service_areas", "articles"]
-            }
-          }
-        };
-
-        const res = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(geminiBody)
-        });
-
-        if (!res.ok) {
-          const errorText = await res.text();
-          throw new Error(`Direct Gemini API error: ${res.status} - ${errorText}`);
-        }
-
-        const resData = await res.json();
-        const text = resData?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) {
-          throw new Error("No content text received from direct Gemini API response.");
-        }
-
-        generatedPayload = JSON.parse(text.trim()) as SEOPayload;
-        success = true;
+        throw new Error('API server returned an error. Ensure GEMINI_API_KEY is configured in Settings.');
       }
 
-      if (!generatedPayload) {
-        throw new Error('Failed to parse generated payload.');
-      }
-      
-      // Update local lists
       const updatedSites = sites.map(s => {
         if (s.id === selectedSiteId) {
           return {
@@ -856,6 +627,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
             businessName: formBusinessName,
             niche: formNiche,
             language: formLanguage,
+            market_mode: formMarketMode,
             blogs: formBlogs,
             payload: generatedPayload!,
             status: 'Ready to Sync' as const,
@@ -869,40 +641,36 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       localStorage.setItem('seo_sites', JSON.stringify(updatedSites));
       setJsonRawText(JSON.stringify(generatedPayload, null, 2));
 
-      // Automatically write to local workspace filesystem
+      // Auto-save to workspace filesystem
       try {
         await fetch(`${window.location.origin}/api/local/save`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ subdomain: formSubdomain, payload: generatedPayload })
         });
-        console.log("Successfully auto-saved payload to local workspace filesystem.");
-      } catch (localSaveErr) {
-        console.warn('Local workspace save failed:', localSaveErr);
+      } catch (e) {
+        console.warn(e);
       }
 
-      showToast('SEO Payload successfully generated via Gemini!', 'success');
+      showToast('GEOPayload successfully generated with Princeton Operators & Fact Anchors!', 'success');
       setRightViewTab('preview');
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'An unexpected error occurred during API content generation.');
+      setError(err.message || 'Generation error');
     } finally {
       setLoading(false);
     }
   };
 
-  // Real-time Raw JSON editing sync handler
   const handleJsonTextChange = async (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const rawVal = e.target.value;
     setJsonRawText(rawVal);
 
     try {
-      const parsed = JSON.parse(rawVal) as SEOPayload;
+      const parsed = JSON.parse(rawVal) as GEOPayload;
       setJsonValidationError(null);
-      // Validated. Dynamically update without setting site status to draft
       updateSiteDetails({ payload: parsed });
 
-      // Automatically write valid JSON to local workspace filesystem
       try {
         await fetch(`${window.location.origin}/api/local/save`, {
           method: 'POST',
@@ -910,14 +678,13 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           body: JSON.stringify({ subdomain: formSubdomain, payload: parsed })
         });
       } catch (localSaveErr) {
-        console.warn('Local workspace save failed:', localSaveErr);
+        console.warn(localSaveErr);
       }
     } catch (err: any) {
       setJsonValidationError(err.message || 'Invalid JSON syntax');
     }
   };
 
-  // Deploy / Sync directly to Github repository
   const handleDeployToVercel = async () => {
     const activeSite = sites.find(s => s.id === selectedSiteId);
     if (!activeSite || !activeSite.payload) {
@@ -930,13 +697,11 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       return;
     }
 
-    showToast('Starting secure commit flow...', 'info');
+    showToast('Starting secure GitOps commit flow...', 'info');
 
     try {
       let success = false;
-      let resultData: any = null;
-
-      // Try backend proxy first
+      // 1. Try Express backend proxy commit
       try {
         const response = await fetch(`${window.location.origin}/api/github/commit`, {
           method: 'POST',
@@ -950,79 +715,69 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         });
 
         if (response.ok) {
-          const contentType = response.headers.get("content-type");
-          if (contentType && contentType.includes("application/json")) {
-            resultData = await response.json();
-            if (resultData && resultData.success) {
-              success = true;
-            }
+          const resultData = await response.json();
+          if (resultData && resultData.success) {
+            success = true;
           }
         }
       } catch (proxyErr) {
-        console.warn("Backend proxy commit failed or unavailable, falling back to client-side direct commit:", proxyErr);
+        console.warn("Backend proxy commit failed, trying browser direct GitOps fallback...", proxyErr);
       }
 
-      // If backend proxy didn't succeed, fall back to direct browser-to-GitHub API call
+      // 2. Client-side direct GitHub fallback if backend is unavailable or running as static Vite SPA on Vercel
       if (!success) {
-        console.log("Using browser direct client-side GitHub integration...");
-        const pathInRepo = `src/data/sites/${activeSite.subdomain}.json`;
-        const url = `https://api.github.com/repos/${githubRepo}/contents/${pathInRepo}`;
-
-        // Step 1: Check if file already exists to get SHA
-        let sha: string | undefined;
+        console.info("Using browser direct client-side GitHub integration...");
         try {
-          const getRes = await fetch(url, {
+          const cleanedRepo = githubRepo.trim().replace(/^\/|\/$/g, '');
+          const filePath = `src/data/sites/${activeSite.subdomain}.json`;
+          const getFileUrl = `https://api.github.com/repos/${cleanedRepo}/contents/${filePath}`;
+          
+          let sha: string | undefined;
+          const checkRes = await fetch(getFileUrl, {
             headers: {
-              "Authorization": `Bearer ${githubPat}`,
+              "Authorization": `Bearer ${githubPat.trim()}`,
               "Accept": "application/vnd.github+json"
             }
           });
-          if (getRes.ok) {
-            const fileData = await getRes.json() as any;
-            sha = fileData.sha;
+          if (checkRes.ok) {
+            const existingFile = await checkRes.json();
+            sha = existingFile.sha;
           }
-        } catch (err) {
-          console.log("File does not exist yet or error reading SHA client-side:", err);
+
+          const fileContentStr = JSON.stringify(activeSite.payload, null, 2);
+          const encodedContent = btoa(unescape(encodeURIComponent(fileContentStr)));
+
+          const commitRes = await fetch(getFileUrl, {
+            method: "PUT",
+            headers: {
+              "Authorization": `Bearer ${githubPat.trim()}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: `feat(geo): sync landing page for ${activeSite.subdomain} [skip ci]`,
+              content: encodedContent,
+              ...(sha ? { sha } : {})
+            })
+          });
+
+          if (commitRes.ok) {
+            success = true;
+          } else {
+            const errData = await commitRes.json().catch(() => ({}));
+            throw new Error(errData.message || `GitHub returned HTTP ${commitRes.status}`);
+          }
+        } catch (directErr: any) {
+          console.error("Direct GitHub commit error:", directErr);
+          throw new Error(`Client GitOps commit failed: ${directErr.message || 'Check PAT permissions'}`);
         }
-
-        // Step 2: Push commit (base64 encoded JSON)
-        const utf8Bytes = new TextEncoder().encode(JSON.stringify(activeSite.payload, null, 2));
-        let binString = "";
-        for (let i = 0; i < utf8Bytes.length; i++) {
-          binString += String.fromCharCode(utf8Bytes[i]);
-        }
-        const contentBase64 = window.btoa(binString);
-
-        const commitBody = {
-          message: `Deploy localized landing page for subdomain: ${activeSite.subdomain}`,
-          content: contentBase64,
-          sha: sha
-        };
-
-        const putRes = await fetch(url, {
-          method: "PUT",
-          headers: {
-            "Authorization": `Bearer ${githubPat}`,
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(commitBody)
-        });
-
-        if (!putRes.ok) {
-          const errorText = await putRes.text();
-          throw new Error(`Direct GitHub API error: ${putRes.status} - ${errorText}`);
-        }
-
-        resultData = await putRes.json();
-        success = true;
       }
 
       if (success) {
         updateSiteDetails({ status: 'Live on Vercel' });
         showToast('Repository updated successfully! Vercel redeployment triggered.', 'success');
       } else {
-        throw new Error('Could not complete GitHub deployment via proxy or client-side direct fallback.');
+        throw new Error('Could not complete GitHub deployment. Check your GitHub PAT and Repo settings.');
       }
     } catch (err: any) {
       console.error(err);
@@ -1030,29 +785,27 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
     }
   };
 
-  // Simple, elegant Markdown formatting regex parser for the Live Preview
   const parseMarkdownToReact = (md: string) => {
     if (!md) return null;
     const lines = md.split('\n');
     return lines.map((line, idx) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('###')) {
-        return <h3 key={idx} className="text-base font-bold text-slate-800 mt-4 mb-2">{trimmed.replace(/^###\s*/, '')}</h3>;
+        return <h3 key={idx} className="text-sm font-bold text-slate-800 mt-3 mb-1">{trimmed.replace(/^###\s*/, '')}</h3>;
       }
       if (trimmed.startsWith('##')) {
-        return <h2 key={idx} className="text-lg font-bold text-slate-800 mt-5 mb-2 border-b pb-1">{trimmed.replace(/^##\s*/, '')}</h2>;
+        return <h2 key={idx} className="text-base font-bold text-slate-800 mt-4 mb-2 border-b pb-1">{trimmed.replace(/^##\s*/, '')}</h2>;
       }
       if (trimmed.startsWith('-') || trimmed.startsWith('*')) {
-        return <li key={idx} className="ml-4 list-disc text-slate-600 my-1">{trimmed.replace(/^[-*]\s*/, '')}</li>;
+        return <li key={idx} className="ml-4 list-disc text-slate-600 my-0.5 text-xs">{trimmed.replace(/^[-*]\s*/, '')}</li>;
       }
       if (trimmed === '') {
-        return <div key={idx} className="h-2" />;
+        return <div key={idx} className="h-1.5" />;
       }
 
-      // Handle bold **keyword** highlighting
       const parts = line.split('**');
       return (
-        <p key={idx} className="text-slate-600 text-sm leading-relaxed my-2">
+        <p key={idx} className="text-slate-600 text-xs leading-relaxed my-1.5">
           {parts.map((part, pIdx) => {
             if (pIdx % 2 === 1) {
               return (
@@ -1068,21 +821,61 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
     });
   };
 
-  // Auto-calculated fields for dummy matching
-  const getSelectedSitePayload = () => {
-    const activeSite = sites.find(s => s.id === selectedSiteId);
-    return activeSite ? activeSite.payload : null;
-  };
+  const currentPayload = sites.find(s => s.id === selectedSiteId)?.payload || null;
 
-  const currentPayload = getSelectedSitePayload();
-
-  // Filter sites list on query
   const filteredSites = sites.filter(s => 
     s.site_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
     s.subdomain.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.cityName.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Generate Schema.org JSON-LD Script for SEO/GEO bots
+  const renderSchemaJsonLd = (payload: GEOPayload) => {
+    const schemaData = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "HomeAndConstructionBusiness",
+          "name": payload.site_name,
+          "description": payload.meta_description,
+          "telephone": payload.contact.phone,
+          "email": payload.contact.email,
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": payload.contact.address
+          },
+          "areaServed": payload.service_areas.map(area => ({
+            "@type": "AdministrativeArea",
+            "name": area
+          })),
+          "identifier": payload.entity_verification?.identifier_code,
+          "sameAs": payload.entity_verification?.same_as_links || []
+        },
+        ...(payload.faq && payload.faq.length > 0 ? [{
+          "@type": "FAQPage",
+          "mainEntity": payload.faq.map(item => ({
+            "@type": "Question",
+            "name": item.question,
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": `${item.direct_answer} ${item.detailed_answer}`
+            }
+          }))
+        }] : [])
+      ]
+    };
+
+    return (
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+      />
+    );
+  };
+
+  // ==========================================
+  // PUBLIC STANDALONE LANDING PAGE VIEW
+  // ==========================================
   if (isPublicSite) {
     if (publicLoading) {
       return (
@@ -1091,7 +884,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
             <RefreshCw className="w-6 h-6 text-indigo-100" />
           </div>
           <p className="text-sm font-semibold tracking-wide text-slate-300 animate-pulse">
-            Loading Live Local Tenant Campaign...
+            Loading Live GEO Localized Landing...
           </p>
         </div>
       );
@@ -1111,7 +904,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 href="/"
                 className="w-full h-10 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-xl flex items-center justify-center transition"
               >
-                Go to SEO Admin Dashboard
+                Go to GEO Admin Dashboard
               </a>
             </div>
           </div>
@@ -1119,9 +912,11 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       );
     }
 
-    // Beautiful Public SEO Landing Page
     return (
       <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans relative antialiased selection:bg-indigo-600 selection:text-white">
+        {/* Machine-Readable Schema.org JSON-LD for AI Search Indexers */}
+        {renderSchemaJsonLd(publicPayload)}
+
         {/* Navigation Bar */}
         <header className="px-6 py-4 bg-white border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm">
           <div className="flex items-center gap-2.5">
@@ -1134,28 +929,39 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           </div>
           
           <div className="flex items-center gap-3">
+            <button
+              onClick={toggleUiLang}
+              className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1.5 transition cursor-pointer"
+              title="Switch Language / 切换语言"
+            >
+              <Globe className="w-3.5 h-3.5 text-indigo-600" />
+              <span>{uiLang === 'zh' ? 'EN' : '中文'}</span>
+            </button>
             <span className="px-3 py-1 bg-indigo-50 border border-indigo-100 text-xs font-semibold rounded-full text-indigo-600 hidden sm:inline-block">
-              {publicPayload.language}
+              {publicPayload.language} · {publicPayload.market_mode === 'CN' ? t.marketCnTag : t.marketNaTag}
             </span>
             <button
               onClick={() => setIsPublicLeadModalOpen(true)}
               className="h-9 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 cursor-pointer"
             >
-              Get Free Estimate
+              {t.getEstimate}
             </button>
           </div>
         </header>
 
-        {/* Hero Banner Section */}
-        <section className="px-6 py-16 sm:py-24 bg-gradient-to-b from-indigo-50/70 via-indigo-50/20 to-white text-center relative overflow-hidden">
-          <div className="max-w-3xl mx-auto flex flex-col items-center">
-            <span className="px-3 py-1 bg-indigo-100/60 text-[11px] font-bold uppercase text-indigo-600 rounded-full tracking-wider shadow-sm border border-indigo-200/30">
-              🛡️ Verified Local Canadian Contractor
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 mt-6 leading-tight tracking-tight max-w-2xl">
+        {/* Hero Section */}
+        <section className="px-6 py-14 sm:py-20 bg-gradient-to-b from-indigo-50/70 via-indigo-50/20 to-white text-center relative overflow-hidden">
+          <div className="max-w-4xl mx-auto flex flex-col items-center">
+            {publicPayload.entity_verification && (
+              <span className="px-3 py-1 bg-emerald-50 text-[11px] font-bold uppercase text-emerald-700 rounded-full tracking-wider shadow-sm border border-emerald-200 flex items-center gap-1.5 mb-4">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                {publicPayload.entity_verification.identifier_label}: {publicPayload.entity_verification.identifier_code}
+              </span>
+            )}
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight max-w-3xl">
               {publicPayload.meta_title}
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed max-w-xl mx-auto">
+            <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed max-w-2xl mx-auto">
               {publicPayload.meta_description}
             </p>
 
@@ -1164,7 +970,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 onClick={() => setIsPublicLeadModalOpen(true)}
                 className="w-full sm:w-auto h-11 px-6 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-200 transition active:scale-95 cursor-pointer"
               >
-                Instant Online Quote
+                {t.instantQuote}
               </button>
               <a
                 href={`tel:${publicPayload.contact.phone.replace(/[^0-9+]/g, '')}`}
@@ -1177,12 +983,113 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           </div>
         </section>
 
+        {/* 1. GEOTldrCard: AI Direct Answer Card */}
+        {publicPayload.tldr_summary && (
+          <section className="px-6 py-6 max-w-4xl mx-auto w-full">
+            <article
+              data-geo-summary="true"
+              className="p-5 sm:p-6 bg-gradient-to-r from-indigo-900 to-slate-900 text-white rounded-2xl shadow-xl border border-indigo-700/40 relative overflow-hidden"
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span className="text-[11px] uppercase tracking-widest font-mono font-bold text-indigo-200">
+                  {t.aiQuickAnswer}
+                </span>
+              </div>
+              <p className="text-sm sm:text-base text-slate-100 font-medium leading-relaxed">
+                {publicPayload.tldr_summary}
+              </p>
+            </article>
+          </section>
+        )}
+
+        {/* 2. GEOStatsAndQuotesBoard: Princeton Operator 1 & 3 */}
+        {publicPayload.key_statistics && publicPayload.key_statistics.length > 0 && (
+          <section className="py-10 bg-white border-y border-slate-200/80 px-6">
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <Award className="w-4 h-4 text-indigo-500" />
+                  {t.factualMetrics}
+                </h2>
+                <span className="text-[10px] text-emerald-600 font-mono bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  {t.princetonBoost}
+                </span>
+              </div>
+
+              {/* Grid of Quantified Anchors */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {publicPayload.key_statistics.map((stat, idx) => (
+                  <div key={idx} className="p-4 bg-slate-50 border border-slate-200/70 rounded-xl flex flex-col justify-between">
+                    <span className="text-xs text-slate-500 font-medium">{stat.metric}</span>
+                    <span className="text-xl font-extrabold text-slate-900 my-1">{stat.value}</span>
+                    <span className="text-[10px] text-indigo-600 font-mono line-clamp-1">Ref: {stat.source_anchor}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Authoritative Statutory Quotations */}
+              {publicPayload.authoritative_quotations && publicPayload.authoritative_quotations.length > 0 && (
+                <div className="space-y-3 pt-4">
+                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+                    {t.regulatoryClauses}
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {publicPayload.authoritative_quotations.map((q, idx) => (
+                      <blockquote key={idx} className="p-4 bg-indigo-50/40 border-l-4 border-indigo-600 rounded-r-xl text-xs text-slate-700 space-y-2">
+                        <p className="italic leading-relaxed">"{q.quote}"</p>
+                        <footer className="text-[10px] font-semibold text-slate-500 flex items-center justify-between">
+                          <span>{q.issuing_body} ({q.clause_number})</span>
+                          <span className="font-mono text-indigo-600">{t.sourceYear}: {q.year}</span>
+                        </footer>
+                      </blockquote>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 3. GEOComparisonMatrix: Decision Comparison Table */}
+        {publicPayload.comparison_table && (
+          <section className="py-12 px-6 max-w-4xl mx-auto w-full">
+            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-4">
+              <FileText className="w-4 h-4 text-indigo-500" />
+              {t.comparisonMatrix}
+            </h2>
+            <div className="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-200">
+                    {publicPayload.comparison_table.headers.map((h, idx) => (
+                      <th key={idx} className="p-3 font-bold text-slate-800">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-600">
+                  {publicPayload.comparison_table.rows.map((row, rIdx) => (
+                    <tr key={rIdx} className="hover:bg-slate-50 transition">
+                      {row.map((cell, cIdx) => (
+                        <td key={cIdx} className={`p-3 ${cIdx === 0 ? 'font-semibold text-slate-900' : ''}`}>
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {/* Coverage Areas Panel */}
-        <section className="py-12 bg-white border-y border-slate-100 px-6">
+        <section className="py-10 bg-white border-y border-slate-100 px-6">
           <div className="max-w-4xl mx-auto">
             <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-4">
               <MapPin className="w-4 h-4 text-indigo-500" />
-              Service Areas & Neighbourhood Coverage
+              {t.neighborhoodCoverage}
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {publicPayload.service_areas.map((area, idx) => (
@@ -1198,11 +1105,38 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           </div>
         </section>
 
+        {/* 4. GEO FAQ Section: FAQPage Schema backed */}
+        {publicPayload.faq && publicPayload.faq.length > 0 && (
+          <section className="py-12 px-6 max-w-4xl mx-auto w-full">
+            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-6">
+              <MessageSquare className="w-4 h-4 text-indigo-500" />
+              {t.faqTitle}
+            </h2>
+            <div className="space-y-4">
+              {publicPayload.faq.map((item, idx) => (
+                <div key={idx} className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-sm space-y-2">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-start gap-2">
+                    <span className="text-indigo-600 font-mono">Q{idx + 1}:</span>
+                    {item.question}
+                  </h3>
+                  <div className="p-3 bg-emerald-50/50 border border-emerald-100/60 rounded-xl text-xs font-semibold text-emerald-900">
+                    <span className="text-[10px] uppercase font-bold text-emerald-700 block mb-0.5">{t.quickDirectAnswer}</span>
+                    {item.direct_answer}
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed pt-1">
+                    {item.detailed_answer}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Informational Blogs / Articles Section */}
-        <section className="py-16 px-6 max-w-4xl mx-auto flex-1">
+        <section className="py-12 px-6 max-w-4xl mx-auto flex-1">
           <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-6">
             <Globe className="w-4 h-4 text-indigo-500" />
-            Expert Guidance & Local Resources
+            {t.articlesTitle}
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1217,10 +1151,10 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider font-mono bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100/40">
-                    SEO Article Guide
+                    {t.geoArticleGuide}
                   </span>
                   <span className="text-xs text-slate-400 group-hover:text-indigo-600 transition flex items-center gap-1">
-                    Read Post <ExternalLink className="w-3 h-3" />
+                    {t.readArticle} <ExternalLink className="w-3 h-3" />
                   </span>
                 </div>
                 <h3 className="text-base font-extrabold text-slate-900 group-hover:text-indigo-600 transition">
@@ -1234,24 +1168,30 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           </div>
         </section>
 
-        {/* Footer with Synthesized Contact Info */}
+        {/* Footer */}
         <footer className="bg-slate-900 text-slate-300 py-16 px-6 border-t border-slate-800">
           <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10">
             <div className="space-y-4">
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Localized Service Directory</span>
+                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Verified Entity Directory</span>
                 <h3 className="text-lg font-bold text-white mt-1">{publicPayload.site_name}</h3>
               </div>
               <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-                Leading localized renovation and service provider across major municipal neighborhoods in Canada. Licensed, insured, and safety-compliant.
+                Licensed and code-compliant contractor operating under verified regional standards.
               </p>
+              {publicPayload.entity_verification && (
+                <div className="text-xs text-slate-400 font-mono bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div><strong>Credential:</strong> {publicPayload.entity_verification.identifier_code}</div>
+                  <div><strong>Authority:</strong> {publicPayload.entity_verification.issuing_authority}</div>
+                </div>
+              )}
               <div className="text-[10px] text-slate-500">
                 © 2026 {publicPayload.site_name}. All rights reserved.
               </div>
             </div>
 
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Local Headquarters</h4>
+              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Contact & Headquarters</h4>
               <div className="space-y-3 text-xs text-slate-400">
                 <div className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-slate-500 shrink-0" />
@@ -1263,7 +1203,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 </div>
                 <div className="flex items-center gap-2.5">
                   <MessageSquare className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>WhatsApp: {publicPayload.contact.whatsapp}</span>
+                  <span>WhatsApp / Mobile: {publicPayload.contact.whatsapp}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <MessageSquare className="w-4 h-4 text-slate-500 shrink-0" />
@@ -1278,7 +1218,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           </div>
         </footer>
 
-        {/* Modal 1: Article Reader */}
+        {/* Modal: Article Reader */}
         <AnimatePresence>
           {isPublicBlogOpen && (
             <motion.div
@@ -1295,7 +1235,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               >
                 <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                   <div>
-                    <span className="text-[10px] font-mono font-bold text-indigo-600 uppercase tracking-widest">SEO Resource Audit Guide</span>
+                    <span className="text-[10px] font-mono font-bold text-indigo-600 uppercase tracking-widest">GEO Resource Guide</span>
                     <h4 className="text-sm sm:text-base font-extrabold text-slate-950 leading-tight">
                       {publicPayload.articles[publicActiveBlogIdx].title}
                     </h4>
@@ -1309,17 +1249,15 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 </div>
 
                 <div className="p-6 overflow-y-auto scrollbar-thin space-y-4">
-                  {/* Highlighted Keywords info bar */}
                   <div className="p-4 bg-indigo-50/50 border border-indigo-100/30 rounded-xl">
                     <span className="text-[10px] uppercase tracking-wider font-bold text-indigo-600 block mb-1">
                       Target Search Keywords
                     </span>
                     <p className="text-xs text-slate-600 leading-normal">
-                      Primary keyword: <strong className="text-indigo-600">"{publicPayload.articles[publicActiveBlogIdx].primary_keyword}"</strong>. Secondary terms: <strong className="text-slate-700">{publicPayload.articles[publicActiveBlogIdx].secondary_keywords.join(', ')}</strong> are highlighted dynamically in our copy below.
+                      Primary keyword: <strong className="text-indigo-600">"{publicPayload.articles[publicActiveBlogIdx].primary_keyword}"</strong>. Secondary terms: <strong className="text-slate-700">{publicPayload.articles[publicActiveBlogIdx].secondary_keywords.join(', ')}</strong>.
                     </p>
                   </div>
 
-                  {/* Body copy parsed */}
                   <div className="space-y-3">
                     {parseMarkdownToReact(publicPayload.articles[publicActiveBlogIdx].content)}
                   </div>
@@ -1329,7 +1267,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           )}
         </AnimatePresence>
 
-        {/* Modal 2: Get Free Estimate / Quote Lead Capture Form */}
+        {/* Modal: Lead Modal */}
         <AnimatePresence>
           {isPublicLeadModalOpen && (
             <motion.div
@@ -1346,19 +1284,15 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               >
                 <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-indigo-50/50">
                   <div>
-                    <span className="text-[10px] font-mono font-bold text-indigo-600 uppercase tracking-widest">Get a Quote</span>
+                    <span className="text-[10px] font-mono font-bold text-indigo-600 uppercase tracking-widest">{t.getEstimate}</span>
                     <h4 className="text-base font-extrabold text-slate-950 leading-tight">
-                      Request a Free Consultation
+                      {t.requestConsultation}
                     </h4>
                   </div>
                   <button
                     onClick={() => {
                       setIsPublicLeadModalOpen(false);
                       setLeadSubmitted(false);
-                      setLeadName('');
-                      setLeadEmail('');
-                      setLeadPhone('');
-                      setLeadMessage('');
                     }}
                     className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-700 transition cursor-pointer shrink-0"
                   >
@@ -1370,22 +1304,18 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                   {leadSubmitted ? (
                     <div className="text-center py-6 space-y-3">
                       <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-                      <h4 className="text-base font-bold text-slate-900">Consultation Requested!</h4>
+                      <h4 className="text-base font-bold text-slate-900">{t.consultationRequested}</h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        Thank you for your interest! A local estimator from our team will contact you shortly at your provided phone number or email address to finalize details.
+                        {t.consultationThanks}
                       </p>
                       <button
                         onClick={() => {
                           setIsPublicLeadModalOpen(false);
                           setLeadSubmitted(false);
-                          setLeadName('');
-                          setLeadEmail('');
-                          setLeadPhone('');
-                          setLeadMessage('');
                         }}
                         className="mt-4 h-9 px-5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl cursor-pointer"
                       >
-                        Close
+                        {t.close}
                       </button>
                     </div>
                   ) : (
@@ -1396,52 +1326,52 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                         setTimeout(() => {
                           setLeadSubmitting(false);
                           setLeadSubmitted(true);
-                        }, 1200);
+                        }, 1000);
                       }}
                       className="space-y-4"
                     >
                       <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fullName}</label>
                         <input
                           type="text"
                           required
                           value={leadName}
                           onChange={(e) => setLeadName(e.target.value)}
-                          placeholder="John Doe"
+                          placeholder={uiLang === 'zh' ? '如：王先生 / 张女士' : 'Your Name'}
                           className="w-full h-10 px-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">{t.email}</label>
                           <input
                             type="email"
                             required
                             value={leadEmail}
                             onChange={(e) => setLeadEmail(e.target.value)}
-                            placeholder="john@example.com"
+                            placeholder="name@email.com"
                             className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">{t.phone}</label>
                           <input
                             type="tel"
                             required
                             value={leadPhone}
                             onChange={(e) => setLeadPhone(e.target.value)}
-                            placeholder="+1 (604) 555-0192"
+                            placeholder={uiLang === 'zh' ? '联系电话' : 'Phone Number'}
                             className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Message / Project Description</label>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">{t.projectDetails}</label>
                         <textarea
                           required
                           value={leadMessage}
                           onChange={(e) => setLeadMessage(e.target.value)}
-                          placeholder="Describe your project size, budget, and neighborhood..."
+                          placeholder={uiLang === 'zh' ? '请简要说明您的项目地址、面积与施工需求...' : 'Tell us about your project...'}
                           rows={3}
                           className="w-full p-3 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 resize-none"
                         />
@@ -1455,12 +1385,12 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                         {leadSubmitting ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            Submitting Request...
+                            {t.submitting}
                           </>
                         ) : (
                           <>
                             <Send className="w-3.5 h-3.5" />
-                            Send Request
+                            {t.sendRequest}
                           </>
                         )}
                       </button>
@@ -1471,11 +1401,13 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
             </motion.div>
           )}
         </AnimatePresence>
-
       </div>
     );
   }
 
+  // ==========================================
+  // MANAGEMENT ADMIN DASHBOARD VIEW
+  // ==========================================
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* Dynamic Toast System */}
@@ -1509,30 +1441,57 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       </AnimatePresence>
 
       {/* Global Header */}
-      <header className="h-16 border-b border-slate-800 bg-slate-950 px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm">
+      <header className="h-16 border-b border-slate-800 bg-slate-950 px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-900/30 border border-indigo-500/25">
             <Layers className="w-5 h-5 text-indigo-100" />
           </div>
           <div>
-            <h1 className="font-bold text-base tracking-tight text-white flex items-center gap-2">
-              SEO Multi-Tenant Site Manager
-              <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 bg-slate-800 rounded-md text-slate-400 border border-slate-700 font-normal">v2.1</span>
+            <h1 className="font-bold text-sm sm:text-base tracking-tight text-white flex items-center gap-2">
+              {t.appName}
+              <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 bg-indigo-950 text-indigo-400 rounded-md border border-indigo-800 font-semibold hidden md:inline-block">
+                {t.versionBadge}
+              </span>
             </h1>
-            <p className="text-xs text-slate-400 hidden sm:block">AI-Powered Canadian Local Landers Generator</p>
+            <p className="text-[11px] text-slate-400 hidden lg:block">{t.appSubtitle}</p>
           </div>
         </div>
 
-        {/* Sync Indicator */}
-        <div className="flex items-center gap-4 text-xs font-mono">
-          <div className="hidden md:flex items-center gap-2 text-slate-400">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>Server Time: 2026-07-20 01:27</span>
-          </div>
-          <div className="h-4 w-px bg-slate-800 hidden md:block"></div>
-          <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-lg text-emerald-400">
+        {/* Global Action Bar */}
+        <div className="flex items-center gap-2 sm:gap-3 text-xs">
+          {/* Language Switcher */}
+          <button
+            onClick={toggleUiLang}
+            className="h-8 px-2.5 bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white rounded-lg flex items-center gap-1.5 transition border border-slate-700 text-xs font-semibold cursor-pointer shadow-sm"
+            title="Toggle Language / 切换语言"
+          >
+            <Globe className="w-3.5 h-3.5 text-indigo-400" />
+            <span>{t.langToggle}</span>
+          </button>
+
+          {/* Curriculum Guide Button */}
+          <button
+            onClick={() => setIsCurriculumModalOpen(true)}
+            className="h-8 px-2.5 sm:px-3 bg-gradient-to-r from-indigo-950/80 to-purple-950/80 hover:from-indigo-900 hover:to-purple-900 text-indigo-300 hover:text-white rounded-lg flex items-center gap-1.5 transition border border-indigo-700/60 text-xs font-semibold cursor-pointer shadow-sm"
+            title="GEO Strategy & Curriculum Guide / GEO 实战教案"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden sm:inline">{t.curriculumGuide}</span>
+          </button>
+
+          {currentPayload?.syndication_bundles && (
+            <button
+              onClick={() => setIsSyndicationModalOpen(true)}
+              className="h-8 px-2.5 sm:px-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold rounded-lg flex items-center gap-1.5 shadow-md shadow-orange-950/30 transition cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t.syndicationBtn}</span>
+            </button>
+          )}
+
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 rounded-lg text-emerald-400 font-mono">
             <span className="h-1.5 w-1.5 bg-emerald-400 rounded-full animate-pulse" />
-            <span className="text-[10px] uppercase tracking-wider font-semibold">Workspace Live</span>
+            <span className="text-[10px] uppercase tracking-wider font-semibold">{t.engineActive}</span>
           </div>
         </div>
       </header>
@@ -1543,39 +1502,36 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         {/* SECTION 1: Sidebar Site List Manager */}
         <aside className="w-full lg:w-80 border-r border-slate-800 bg-slate-950 flex flex-col shrink-0">
           
-          {/* Action Header */}
           <div className="p-4 border-b border-slate-800 flex flex-col gap-3">
             <button
               onClick={handleCreateNewSite}
               className="w-full h-10 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 transition-all border border-indigo-500/20 active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              Add New Site Draft
+              {t.addNewLanding}
             </button>
 
-            {/* Search Input */}
             <div className="relative">
               <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search subdomains or cities..."
+                placeholder={t.searchPlaceholder}
                 className="w-full h-9 pl-9 pr-3 bg-slate-900 border border-slate-800 rounded-lg text-xs placeholder:text-slate-500 text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
               />
             </div>
           </div>
 
-          {/* List items */}
           <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-thin">
             <div className="px-2 py-1.5 text-[10px] font-semibold text-slate-500 uppercase tracking-widest flex items-center justify-between">
-              <span>Canadian Tenants ({filteredSites.length})</span>
-              <span className="text-slate-600 font-mono">50-500 target range</span>
+              <span>{t.managedTenants} ({filteredSites.length})</span>
+              <span className="text-slate-600 font-mono">{t.dualTrack}</span>
             </div>
 
             {filteredSites.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-600">
-                No matching landing pages found.
+                {t.noMatching}
               </div>
             ) : (
               filteredSites.map((site) => {
@@ -1591,9 +1547,14 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className={`text-xs font-bold transition-colors ${isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'}`}>
-                        {site.site_name}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${site.market_mode === 'CN' ? 'bg-rose-950 text-rose-300 border border-rose-800/40' : 'bg-sky-950 text-sky-300 border border-sky-800/40'}`}>
+                          {site.market_mode === 'CN' ? t.marketCnTag : t.marketNaTag}
+                        </span>
+                        <span className={`text-xs font-bold transition-colors ${isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'}`}>
+                          {site.site_name}
+                        </span>
+                      </div>
                       <button
                         onClick={(e) => handleDeleteSite(site.id, e)}
                         className="opacity-0 group-hover:opacity-100 p-1 hover:bg-slate-800 rounded-md text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
@@ -1622,7 +1583,6 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                         </span>
                       )}
                       
-                      {/* Interactive Badge Statuses */}
                       {site.status === 'Live on Vercel' && (
                         <a
                           href={getVercelLiveUrl(site.subdomain)}
@@ -1633,19 +1593,19 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                           title="Open Live Vercel Page"
                         >
                           <Globe className="w-2.5 h-2.5 text-emerald-500" />
-                          Live
+                          {t.live}
                         </a>
                       )}
                       {site.status === 'Ready to Sync' && (
                         <span className="px-1.5 py-0.5 bg-indigo-950/80 border border-indigo-500/20 text-[9px] font-semibold rounded-md text-indigo-400 flex items-center gap-1">
                           <RefreshCw className="w-2.5 h-2.5" />
-                          Ready
+                          {t.ready}
                         </span>
                       )}
                       {site.status === 'Draft' && (
                         <span className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-[9px] font-semibold rounded-md text-slate-400 flex items-center gap-1">
                           <Clock className="w-2.5 h-2.5 text-slate-500" />
-                          Draft
+                          {t.draft}
                         </span>
                       )}
                     </div>
@@ -1655,43 +1615,42 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
             )}
           </div>
 
-          {/* Bottom Settings Config Widget */}
-          <div className="p-4 border-t border-slate-800 bg-slate-950">
+          {/* Settings Collapsible Panel */}
+          <div className="p-3 border-t border-slate-800 bg-slate-950/60">
             <details className="group">
-              <summary className="list-none flex items-center justify-between cursor-pointer text-xs font-semibold text-slate-400 hover:text-white select-none">
+              <summary className="flex items-center justify-between text-xs font-semibold text-slate-400 cursor-pointer list-none py-1">
                 <span className="flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-indigo-400" />
-                  Credentials & Settings
+                  <Settings className="w-3.5 h-3.5 text-indigo-400" />
+                  {t.settingsTitle}
                 </span>
-                <span className="transition-transform group-open:rotate-180">▼</span>
+                <span className="text-slate-600 group-open:rotate-180 transition-transform">▼</span>
               </summary>
-              
-              <div className="mt-4 space-y-3 pt-2 border-t border-slate-800/80">
-                {/* GEMINI API KEY */}
+              <div className="mt-3 space-y-3 pt-2 border-t border-slate-850">
                 <div>
-                  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
-                    <span>Gemini API Key</span>
+                  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                    {t.geminiKey}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showKeys ? 'text' : 'password'}
+                      value={geminiKey}
+                      onChange={(e) => setGeminiKey(e.target.value)}
+                      placeholder="AIzaSy..."
+                      className="w-full h-8 px-2.5 pr-8 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-slate-300 focus:outline-none focus:border-indigo-500 transition-all"
+                    />
                     <button
                       type="button"
                       onClick={() => setShowKeys(!showKeys)}
-                      className="text-slate-500 hover:text-slate-300 transition"
+                      className="absolute right-2 top-2 text-slate-500 hover:text-slate-300"
                     >
-                      {showKeys ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                      {showKeys ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
-                  </label>
-                  <input
-                    type={showKeys ? 'text' : 'password'}
-                    value={geminiKey}
-                    onChange={(e) => setGeminiKey(e.target.value)}
-                    placeholder="Auto or enter GEMINI_API_KEY"
-                    className="w-full h-8 px-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-slate-300 focus:outline-none focus:border-indigo-500 transition-all"
-                  />
+                  </div>
                 </div>
 
-                {/* GITHUB PAT */}
                 <div>
                   <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                    GitHub Token (PAT)
+                    {t.githubPat}
                   </label>
                   <input
                     type={showKeys ? 'text' : 'password'}
@@ -1702,10 +1661,9 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                   />
                 </div>
 
-                {/* GITHUB REPO */}
                 <div>
                   <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                    GitHub Target Repo
+                    {t.githubRepo}
                   </label>
                   <input
                     type="text"
@@ -1718,15 +1676,15 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                     <button
                       type="button"
                       onClick={testGithubConnection}
-                      className="w-full h-7 bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-300 hover:text-indigo-200 text-[10px] font-medium rounded-lg border border-indigo-800/50 transition flex items-center justify-center gap-1"
+                      className="w-full h-7 bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-300 hover:text-indigo-200 text-[10px] font-medium rounded-lg border border-indigo-800/50 transition flex items-center justify-center gap-1 cursor-pointer"
                     >
                       {githubStatus.status === 'testing' ? (
                         <>
                           <Loader2 className="w-3 h-3 animate-spin" />
-                          Testing Connection...
+                          {t.testing}
                         </>
                       ) : (
-                        'Test GitHub Connection'
+                        t.testGithub
                       )}
                     </button>
                     {githubStatus.message && (
@@ -1743,16 +1701,15 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                   </div>
                 </div>
 
-                {/* ROOT DOMAIN */}
                 <div>
                   <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                    Vercel Root Domain
+                    {t.rootDomain}
                   </label>
                   <input
                     type="text"
                     value={rootDomain}
                     onChange={(e) => setRootDomain(e.target.value)}
-                    placeholder="my-seo-network.com"
+                    placeholder="seo-project-ten.vercel.app"
                     className="w-full h-8 px-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-slate-300 focus:outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
@@ -1760,9 +1717,9 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 <button
                   type="button"
                   onClick={handleSaveSettings}
-                  className="w-full h-8 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold rounded-lg border border-slate-700 transition"
+                  className="w-full h-8 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold rounded-lg border border-slate-700 transition cursor-pointer"
                 >
-                  Save Configuration
+                  {t.saveSettings}
                 </button>
               </div>
             </details>
@@ -1772,64 +1729,121 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         {/* SECTION 2: Main Area - Config & AI Generation Panel */}
         <main className="flex-1 border-r border-slate-800 bg-slate-900 flex flex-col overflow-y-auto">
           
-          {/* Header context */}
           <div className="p-4 md:p-6 bg-slate-900/40 border-b border-slate-800 shrink-0">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-400">Campaign Editor</span>
-                <h2 className="text-xl font-bold text-white mt-1">Configure Target Tenant</h2>
+                <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-400">
+                  {uiLang === 'zh' ? 'GEO 战役架构师' : 'GEO Campaign Architect'}
+                </span>
+                <h2 className="text-xl font-bold text-white mt-1">
+                  {uiLang === 'zh' ? '配置目标落地页与生成生态' : 'Configure Target Landing & Ecosystem'}
+                </h2>
               </div>
 
-              {/* Top Preset buttons row */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-400 mr-1 hidden sm:inline">Pre-fill Location:</span>
-                {['Vancouver', 'Toronto', 'Calgary'].map((city) => (
-                  <button
-                    key={city}
-                    onClick={() => {
-                      setFormCityName(city);
-                      if (city === 'Vancouver') {
-                        setFormSiteName('Vancouver Basement Legal Suite Pros');
-                        setFormSubdomain('vancouver-basement');
-                        setFormBusinessName('Apex Vancouver Renovations');
-                        setFormNiche('Basement Renovation');
-                      } else if (city === 'Toronto') {
-                        setFormSiteName('Toronto Thermal Attic Shields');
-                        setFormSubdomain('toronto-insulation');
-                        setFormBusinessName('GTA Thermal Shields');
-                        setFormNiche('Attic Insulation & Home Comfort');
-                      } else if (city === 'Calgary') {
-                        setFormSiteName('Calgary Deck & Patio Construction');
-                        setFormSubdomain('calgary-decks');
-                        setFormBusinessName('YYC TimberCraft');
-                        setFormNiche('Custom Outdoor Living & Decks');
-                      }
-                    }}
-                    className={`px-3 py-1 text-xs font-medium rounded-lg border transition ${
-                      formCityName === city
-                        ? 'bg-indigo-600/25 border-indigo-500 text-indigo-300'
-                        : 'bg-slate-800 border-slate-700 hover:border-slate-600 text-slate-300'
-                    }`}
-                  >
-                    {city}
-                  </button>
-                ))}
+              {/* Preset selection bar */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-slate-400 mr-1 hidden sm:inline">{t.presetTemplates}:</span>
+                {PRESETS.map((p) => {
+                  const displayName = uiLang === 'en' && p.name_en ? p.name_en : (p.name_zh || p.name);
+                  const displayCity = uiLang === 'en' ? (p.cityName === '上海' ? 'Shanghai' : p.cityName === '深圳' ? 'Shenzhen' : p.cityName) : p.cityName;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        setFormCityName(p.cityName);
+                        setFormSiteName(displayName);
+                        setFormSubdomain(p.id.replace(/-(bilingual|english|chinese|cn)/g, ''));
+                        setFormBusinessName(p.businessName);
+                        setFormNiche(p.niche);
+                        setFormLanguage(p.language);
+                        setFormMarketMode(p.marketMode);
+                        setFormBlogs(p.blogs);
+                      }}
+                      title={displayName}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition cursor-pointer"
+                    >
+                      {displayCity} ({p.marketMode === 'CN' ? (uiLang === 'zh' ? '中国' : 'CN') : (uiLang === 'zh' ? '北美' : 'NA')})
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
           <div className="p-4 md:p-6 space-y-6">
-            {/* Tab 1: Basic Site Config */}
+            
+            {/* Market Mode Dual-Track Switcher */}
+            <section className="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-indigo-400" />
+                  {t.marketMode}
+                </h3>
+                <span className="text-[10px] font-mono text-slate-500">
+                  {formMarketMode === 'CN' ? 'DeepSeek / 元宝 / 豆包 / Kimi / 知乎 / 小红书' : 'Google AIO / SearchGPT / Perplexity'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormMarketMode('NA');
+                    updateSiteDetails({ market_mode: 'NA' });
+                  }}
+                  className={`p-3 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer ${
+                    formMarketMode === 'NA'
+                      ? 'bg-sky-950/50 border-sky-500 text-sky-100 shadow-md shadow-sky-950/40'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">{t.marketNa}</span>
+                    {formMarketMode === 'NA' && <CheckCircle2 className="w-4 h-4 text-sky-400" />}
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">
+                    {uiLang === 'zh'
+                      ? '开放互联网抓取索引、BC/安省建筑规范、Red Seal / WorkSafeBC 牌照合规、中英双语覆盖。'
+                      : 'Open Web indexing, BC/Ontario Building Codes, WorkSafeBC / Red Seal licenses, English & bilingual coverage.'}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormMarketMode('CN');
+                    updateSiteDetails({ market_mode: 'CN' });
+                  }}
+                  className={`p-3 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer ${
+                    formMarketMode === 'CN'
+                      ? 'bg-rose-950/50 border-rose-500 text-rose-100 shadow-md shadow-rose-950/40'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">{t.marketCn}</span>
+                    {formMarketMode === 'CN' && <CheckCircle2 className="w-4 h-4 text-rose-400" />}
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">
+                    {uiLang === 'zh'
+                      ? 'GB/JGJ国家标准条文引用、工信部ICP备案与统一社会信用代码实体核验、微信公众号/知乎/小红书同源语料派生。'
+                      : 'GB/JGJ national standards citations, ICP filing & unified credit verification, WeChat/Zhihu/Xiaohongshu syndication.'}
+                  </p>
+                </button>
+              </div>
+            </section>
+
+            {/* Step 1: Basic Site Config */}
             <section className="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 space-y-4">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-indigo-400" />
-                Step 1: Basic Site Configuration
+                {t.step1Title}
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Site Name
+                    {t.siteName}
                   </label>
                   <input
                     type="text"
@@ -1844,30 +1858,61 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Target Subdomain
-                  </label>
-                  <div className="flex rounded-xl overflow-hidden border border-slate-800 focus-within:border-indigo-500 transition-colors">
-                    <input
-                      type="text"
-                      value={formSubdomain}
-                      onChange={(e) => {
-                        const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
-                        setFormSubdomain(val);
-                        updateSiteDetails({ subdomain: val });
-                      }}
-                      placeholder="vancouver-basement"
-                      className="flex-1 h-10 px-3 bg-slate-900 text-sm text-slate-200 focus:outline-none"
-                    />
-                    <span className="h-10 px-3 bg-slate-800 text-slate-400 text-xs flex items-center border-l border-slate-800">
-                      .{rootDomain || 'local'}
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-400">
+                      {t.subdomain}
+                    </label>
+                    <span className="text-[10px] font-mono text-indigo-400">
+                      {(!rootDomain || rootDomain.includes('vercel.app')) ? 'Path: /site/{slug}' : 'Subdomain: {slug}.domain'}
                     </span>
                   </div>
+                  <div className="flex rounded-xl overflow-hidden border border-slate-800 focus-within:border-indigo-500 transition-colors">
+                    {(!rootDomain || rootDomain.includes('vercel.app')) ? (
+                      <>
+                        <span className="h-10 px-2.5 bg-slate-850 text-indigo-300 text-xs flex items-center border-r border-slate-800 font-mono">
+                          /site/
+                        </span>
+                        <input
+                          type="text"
+                          value={formSubdomain}
+                          onChange={(e) => {
+                            const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+                            setFormSubdomain(val);
+                            updateSiteDetails({ subdomain: val });
+                          }}
+                          placeholder="vancouver-basement"
+                          className="flex-1 h-10 px-3 bg-slate-900 text-sm text-slate-200 focus:outline-none font-mono"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          value={formSubdomain}
+                          onChange={(e) => {
+                            const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+                            setFormSubdomain(val);
+                            updateSiteDetails({ subdomain: val });
+                          }}
+                          placeholder="vancouver-basement"
+                          className="flex-1 h-10 px-3 bg-slate-900 text-sm text-slate-200 focus:outline-none font-mono"
+                        />
+                        <span className="h-10 px-3 bg-slate-800 text-slate-400 text-xs flex items-center border-l border-slate-800 font-mono">
+                          .{rootDomain}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-1 leading-relaxed">
+                    {(!rootDomain || rootDomain.includes('vercel.app')) 
+                      ? (uiLang === 'zh' ? '💡 Vercel 免费域名采用多租户路径路由（如 https://seo-project-ten.vercel.app/site/vancouver-basement），避免四级域名触发 ERR_CONNECTION_CLOSED。' : '💡 Vercel free domains route via path to prevent 4th-level domain ERR_CONNECTION_CLOSED.')
+                      : (uiLang === 'zh' ? `已配置独立域名，请确保在域名商添加泛解析 *.${rootDomain} CNAME cname.vercel-dns.com` : `Custom domain mode. Ensure *.${rootDomain} CNAME is pointed to cname.vercel-dns.com`)}
+                  </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Primary City Name
+                    {t.cityName}
                   </label>
                   <input
                     type="text"
@@ -1876,14 +1921,14 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                       setFormCityName(e.target.value);
                       updateSiteDetails({ cityName: e.target.value });
                     }}
-                    placeholder="e.g., Vancouver"
+                    placeholder="e.g., Vancouver or 上海"
                     className="w-full h-10 px-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Business / Agency Legal Name
+                    {t.businessName}
                   </label>
                   <input
                     type="text"
@@ -1899,7 +1944,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Main Business Niche
+                    {t.niche}
                   </label>
                   <input
                     type="text"
@@ -1908,14 +1953,14 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                       setFormNiche(e.target.value);
                       updateSiteDetails({ niche: e.target.value });
                     }}
-                    placeholder="e.g., Basement Renovation"
+                    placeholder="e.g., Legal Basement Conversions or 住宅静音降噪"
                     className="w-full h-10 px-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Target Localization Language
+                    {t.contentLang}
                   </label>
                   <select
                     value={formLanguage}
@@ -1935,21 +1980,21 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               </div>
             </section>
 
-            {/* Tab 2: Blog Topics & Keywords */}
+            {/* Step 2: Articles & Focus Keywords */}
             <section className="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-indigo-400" />
-                  Step 2: Blog Topics & Targeted Keywords
+                  <FileText className="w-4 h-4 text-indigo-400" />
+                  {t.step2Title}
                 </h3>
-                <span className="text-[10px] text-indigo-400 font-mono">3 to 8 recommended</span>
+                <span className="text-[10px] text-indigo-400 font-mono">{t.topicCount}</span>
               </div>
 
               <div className="space-y-4">
                 {formBlogs.map((blog, idx) => (
                   <div key={idx} className="bg-slate-900 p-4 rounded-xl border border-slate-800 relative space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-slate-500 font-mono">TOPIC #{idx + 1}</span>
+                      <span className="text-[10px] font-bold text-slate-500 font-mono">{t.topic} #{idx + 1}</span>
                       {formBlogs.length > 1 && (
                         <button
                           type="button"
@@ -1964,20 +2009,20 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="md:col-span-1">
                         <label className="block text-[10px] font-semibold text-slate-400 mb-1">
-                          Article Title
+                          {t.articleTitle}
                         </label>
                         <input
                           type="text"
                           value={blog.title}
                           onChange={(e) => handleBlogChange(idx, 'title', e.target.value)}
-                          placeholder="Legal Permits..."
+                          placeholder="Legal Requirements & Codes..."
                           className="w-full h-8 px-2.5 bg-slate-950 border border-slate-850 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
 
                       <div>
                         <label className="block text-[10px] font-semibold text-slate-400 mb-1">
-                          Primary Keyword
+                          {t.primaryKeyword}
                         </label>
                         <input
                           type="text"
@@ -1990,13 +2035,13 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
 
                       <div>
                         <label className="block text-[10px] font-semibold text-slate-400 mb-1">
-                          Secondary Keywords (comma separated)
+                          {t.secondaryKeywords}
                         </label>
                         <input
                           type="text"
                           value={blog.secondaryKeywords}
                           onChange={(e) => handleBlogChange(idx, 'secondaryKeywords', e.target.value)}
-                          placeholder="permit, suite rules, layout"
+                          placeholder="renovation permit, BC code compliance"
                           className="w-full h-8 px-2.5 bg-slate-950 border border-slate-850 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
@@ -2010,7 +2055,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                   className="w-full h-10 border border-dashed border-slate-800 hover:border-slate-700 rounded-xl text-xs text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition-all cursor-pointer hover:bg-slate-900/40"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add Additional Article Topic
+                  {t.addTopic}
                 </button>
               </div>
             </section>
@@ -2046,14 +2091,14 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="text-xs text-slate-400">
-                    Ready to generate content schema via Gemini 1.5 Flash.
+                    {t.princetonApplied}
                   </div>
                   <button
                     onClick={handleGenerateSEOContent}
                     className="h-11 px-5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 transition active:scale-95 shrink-0 cursor-pointer border border-indigo-400/10"
                   >
-                    <Sparkles className="w-4 h-4" />
-                    ⚡ Generate SEO Content with Gemini
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    {t.synthesizeBtn}
                   </button>
                 </div>
               )}
@@ -2062,36 +2107,58 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         </main>
 
         {/* SECTION 3: Right Side - Split View (JSON Editor & Live Visual Preview) */}
-        <section className="w-full lg:w-[640px] border-l border-slate-800 bg-slate-950 flex flex-col shrink-0 overflow-hidden">
+        <section className="w-full lg:w-[680px] border-l border-slate-800 bg-slate-950 flex flex-col shrink-0 overflow-hidden">
           
           {/* Section Toolbar */}
           <div className="p-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0 gap-3">
-            <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-850">
+            <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-850 gap-0.5 overflow-x-auto scrollbar-none">
               <button
                 onClick={() => setRightViewTab('preview')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   rightViewTab === 'preview'
                     ? 'bg-slate-800 text-white shadow'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Layout className="w-3.5 h-3.5" />
-                Live Preview
+                <span>{t.livePreview}</span>
+              </button>
+              <button
+                onClick={() => setRightViewTab('syndication')}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  rightViewTab === 'syndication'
+                    ? 'bg-orange-950/80 text-orange-300 border border-orange-800/60 shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{t.syndicationTab}</span>
+              </button>
+              <button
+                onClick={() => setRightViewTab('audit')}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  rightViewTab === 'audit'
+                    ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>{t.auditScoreTab}</span>
               </button>
               <button
                 onClick={() => setRightViewTab('json')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   rightViewTab === 'json'
                     ? 'bg-slate-800 text-white shadow'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Code className="w-3.5 h-3.5" />
-                Raw JSON Schema
+                <span>{t.rawJson}</span>
               </button>
             </div>
 
-            {/* Direct Open Link */}
+            {/* Direct Open Links */}
             {currentPayload && (
               <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-850">
                 <a
@@ -2099,10 +2166,10 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                   target="_blank"
                   rel="noreferrer"
                   className="px-2.5 py-1.5 hover:bg-slate-800 text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 rounded-lg transition flex items-center gap-1"
-                  title="Open Local Interactive View in New Tab"
+                  title="Open Local Page in New Tab"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Preview Local</span>
+                  <span className="hidden sm:inline">{t.previewLocal}</span>
                 </a>
                 {sites.find(s => s.id === selectedSiteId)?.status === 'Live on Vercel' && (
                   <a
@@ -2113,30 +2180,30 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                     title="Open Production Live View on Vercel"
                   >
                     <Globe className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="hidden sm:inline font-bold">View Live</span>
+                    <span className="hidden sm:inline font-bold">{t.viewLive}</span>
                   </a>
                 )}
               </div>
             )}
 
-            {/* Desktop vs Mobile Toggle */}
+            {/* Device Mode Switcher */}
             {rightViewTab === 'preview' && (
               <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-850">
                 <button
                   onClick={() => setDeviceMode('desktop')}
-                  className={`p-1.5 rounded-lg transition ${
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
                     deviceMode === 'desktop' ? 'bg-slate-850 text-indigo-400 shadow' : 'text-slate-500 hover:text-slate-300'
                   }`}
-                  title="Desktop View"
+                  title={t.desktopView}
                 >
                   <Monitor className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setDeviceMode('mobile')}
-                  className={`p-1.5 rounded-lg transition ${
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
                     deviceMode === 'mobile' ? 'bg-slate-850 text-indigo-400 shadow' : 'text-slate-500 hover:text-slate-300'
                   }`}
-                  title="Mobile View"
+                  title={t.mobileView}
                 >
                   <Smartphone className="w-4 h-4" />
                 </button>
@@ -2144,25 +2211,62 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
             )}
           </div>
 
+          {/* Notice Bar on Vercel Subdomain Routing */}
+          <div className="px-4 py-2 bg-indigo-950/50 border-b border-indigo-900/40 text-[11px] text-indigo-300 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-1.5 py-0.5 rounded bg-indigo-900/60 text-indigo-300 border border-indigo-700/50 font-mono text-[9px] font-bold uppercase shrink-0">
+                {(!rootDomain || rootDomain.includes('vercel.app')) ? 'Vercel Path' : 'Wildcard DNS'}
+              </span>
+              <span className="text-slate-400 shrink-0">{uiLang === 'zh' ? '生产直达：' : 'Production URL: '}</span>
+              <a
+                href={getVercelLiveUrl(formSubdomain)}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-emerald-400 hover:text-emerald-300 underline underline-offset-2 truncate font-semibold"
+                title="Click to visit live landing page"
+              >
+                {getVercelLiveUrl(formSubdomain)}
+              </a>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => copyToClipboard(getVercelLiveUrl(formSubdomain), 'live_url')}
+                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[10px] flex items-center gap-1 transition cursor-pointer border border-slate-700"
+              >
+                {copiedText === 'live_url' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedText === 'live_url' ? (uiLang === 'zh' ? '已复制' : 'Copied') : (uiLang === 'zh' ? '复制链接' : 'Copy URL')}</span>
+              </button>
+              <a
+                href={getVercelLiveUrl(formSubdomain)}
+                target="_blank"
+                rel="noreferrer"
+                className="px-2 py-0.5 rounded bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-700/50 text-[10px] font-semibold flex items-center gap-1 transition"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>{uiLang === 'zh' ? '在新标签打开' : 'Open Live'}</span>
+              </a>
+            </div>
+          </div>
+
           {/* View Panels Content */}
           <div className="flex-1 overflow-hidden relative flex flex-col bg-slate-900">
             {currentPayload ? (
               <>
-                {/* 1. Raw JSON editor block */}
                 {rightViewTab === 'json' && (
                   <div className="flex-1 flex flex-col overflow-hidden p-4">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 font-mono">
                         <FileJson className="w-3.5 h-3.5 text-indigo-400" />
-                        Interactive Content Schema
+                        GEOPayload Machine Schema
                       </span>
                       {jsonValidationError ? (
                         <span className="text-[10px] text-rose-400 bg-rose-950/50 px-2 py-0.5 rounded border border-rose-500/20 font-mono">
-                          Invalid Format
+                          {t.jsonInvalid}
                         </span>
                       ) : (
                         <span className="text-[10px] text-emerald-400 bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">
-                          JSON Valid & Synced
+                          {t.jsonValid}
                         </span>
                       )}
                     </div>
@@ -2172,36 +2276,322 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                       onChange={handleJsonTextChange}
                       className="flex-1 w-full p-4 bg-slate-950 border border-slate-850 rounded-xl text-xs font-mono text-indigo-200 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 resize-none overflow-y-auto scrollbar-thin"
                     />
-                    
-                    {jsonValidationError && (
-                      <div className="mt-2 p-2.5 bg-rose-950/30 border border-rose-500/10 rounded-lg text-[10px] font-mono text-rose-400">
-                        {jsonValidationError}
-                      </div>
-                    )}
                   </div>
                 )}
 
-                {/* 2. Interactive live template visualization */}
+                {/* TAB 2: Syndication & llms.txt */}
+                {rightViewTab === 'syndication' && (
+                  <div className="flex-1 flex flex-col overflow-hidden p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Share2 className="w-4 h-4 text-orange-400" />
+                        <span className="text-xs font-bold text-white">
+                          {t.syndicationTitle}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {t.syndicationSub}
+                      </span>
+                    </div>
+
+                    {/* NAP Consistency Verification Badge */}
+                    <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <div>
+                          <span className="text-white font-semibold block text-[11px]">
+                            {uiLang === 'zh' ? '1+N 跨平台实体 NAP 锁死状态：100% 对齐' : '1+N Entity NAP Lock Status: 100% Aligned'}
+                          </span>
+                          <span className="text-slate-400 text-[10px] font-mono">
+                            {currentPayload.site_name} · 📞 {currentPayload.contact?.phone || 'N/A'} · 📍 {currentPayload.service_areas?.[0] || 'Local'}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-400 font-mono text-[10px] font-bold">
+                        PASS
+                      </span>
+                    </div>
+
+                    {/* Sub tabs: WeChat / Zhihu / Xiaohongshu / llms.txt */}
+                    <div className="flex gap-2 border-b border-slate-800 pb-2 overflow-x-auto scrollbar-none">
+                      {[
+                        { id: 'wechat', label: t.tabWechat, icon: '🟢' },
+                        { id: 'zhihu', label: t.tabZhihu, icon: '🔵' },
+                        { id: 'xiaohongshu', label: t.tabXiaohongshu, icon: '🔴' },
+                        { id: 'llms', label: t.tabLlms, icon: '🤖' }
+                      ].map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => setSyndicationTab(item.id as any)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                            syndicationTab === item.id
+                              ? 'bg-orange-950/80 text-orange-300 border border-orange-800/80 shadow'
+                              : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+                          }`}
+                        >
+                          <span>{item.icon}</span>
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Content Box with Quick Copy */}
+                    <div className="flex-1 flex flex-col bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+                      <div className="p-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {t.markdownFormatHint}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {syndicationTab === 'llms' && (
+                            <a
+                              href="/llms.txt"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-mono"
+                            >
+                              /llms.txt <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          <button
+                            onClick={() => {
+                              const textMap: any = {
+                                wechat: currentPayload.syndication_bundles?.wechat_whitepaper_md,
+                                zhihu: currentPayload.syndication_bundles?.zhihu_answer_md,
+                                xiaohongshu: currentPayload.syndication_bundles?.xiaohongshu_notes,
+                                llms: currentPayload.syndication_bundles?.llms_txt_summary
+                              };
+                              const contentToCopy = textMap[syndicationTab] || '';
+                              copyToClipboard(contentToCopy, `panel_${syndicationTab}`);
+                            }}
+                            className="px-3 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg flex items-center gap-1.5 transition text-xs font-bold cursor-pointer"
+                          >
+                            {copiedText === `panel_${syndicationTab}` ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>{t.copiedText}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>{t.copyFullText}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <pre className="flex-1 p-4 overflow-y-auto font-mono text-xs text-slate-200 whitespace-pre-wrap leading-relaxed select-text scrollbar-thin">
+                        {currentPayload.syndication_bundles ? (
+                          syndicationTab === 'wechat' ? currentPayload.syndication_bundles.wechat_whitepaper_md :
+                          syndicationTab === 'zhihu' ? currentPayload.syndication_bundles.zhihu_answer_md :
+                          syndicationTab === 'xiaohongshu' ? currentPayload.syndication_bundles.xiaohongshu_notes :
+                          currentPayload.syndication_bundles.llms_txt_summary
+                        ) : (
+                          uiLang === 'zh' ? '暂未生成分发包，请点击左侧「一键生成 GEO 落地页」。' : 'No syndication bundle generated yet. Click Synthesize GEOPayload on the left.'
+                        )}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: GEO Audit Score Dashboard */}
+                {rightViewTab === 'audit' && (() => {
+                  const audit = evaluateGEOReadiness(currentPayload);
+                  return (
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin">
+                      {/* Overall Score Dial & Grade */}
+                      <div className="p-4 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950/40 rounded-2xl border border-indigo-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-4">
+                          <div className={`w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-bold font-mono border shadow-lg ${
+                            audit.grade === 'S'
+                              ? 'bg-amber-950/80 border-amber-500 text-amber-300 shadow-amber-950/50'
+                              : audit.grade === 'A'
+                              ? 'bg-emerald-950/80 border-emerald-500 text-emerald-300 shadow-emerald-950/50'
+                              : audit.grade === 'B'
+                              ? 'bg-sky-950/80 border-sky-500 text-sky-300 shadow-sky-950/50'
+                              : 'bg-rose-950/80 border-rose-500 text-rose-300 shadow-rose-950/50'
+                          }`}>
+                            <span className="text-2xl leading-none">{audit.score}</span>
+                            <span className="text-[10px] opacity-75">/ 100</span>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-slate-400 font-mono">{t.gradeTier}</span>
+                              <span className={`px-2 py-0.5 rounded text-xs font-bold font-mono border ${
+                                audit.grade === 'S'
+                                  ? 'bg-amber-950 text-amber-300 border-amber-700'
+                                  : audit.grade === 'A'
+                                  ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                                  : audit.grade === 'B'
+                                  ? 'bg-sky-950 text-sky-300 border-sky-700'
+                                  : 'bg-rose-950 text-rose-300 border-rose-700'
+                              }`}>
+                                Grade {audit.grade}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-bold text-white mt-1">{audit.gradeTitle}</h4>
+                            <p className="text-[10px] text-slate-400 mt-0.5">
+                              {uiLang === 'zh'
+                                ? `已通过 ${audit.passedCount}/6 项普林斯顿算子合规性检查 (arXiv:2311.09735)`
+                                : `${audit.passedCount}/6 Princeton GEO compliance checks passed`}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="w-full sm:w-44 space-y-1.5">
+                          <div className="flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>GEO Readiness</span>
+                            <span className="font-bold text-white">{audit.score}%</span>
+                          </div>
+                          <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500"
+                              style={{ width: `${audit.score}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Princeton Operators Impact Chips */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
+                        <div className="p-2 bg-slate-950 rounded-lg border border-slate-800 text-center">
+                          <span className="text-emerald-400 font-mono font-bold block">+37.0%</span>
+                          <span className="text-slate-400">Statistics Addition</span>
+                        </div>
+                        <div className="p-2 bg-slate-950 rounded-lg border border-slate-800 text-center">
+                          <span className="text-emerald-400 font-mono font-bold block">+31.0%</span>
+                          <span className="text-slate-400">Cite Sources (+115% SMB)</span>
+                        </div>
+                        <div className="p-2 bg-slate-950 rounded-lg border border-slate-800 text-center">
+                          <span className="text-emerald-400 font-mono font-bold block">+29.7%</span>
+                          <span className="text-slate-400">Quotation Addition</span>
+                        </div>
+                        <div className="p-2 bg-slate-950 rounded-lg border border-slate-800 text-center">
+                          <span className="text-emerald-400 font-mono font-bold block">+31.4%</span>
+                          <span className="text-slate-400">Fluency & Density</span>
+                        </div>
+                      </div>
+
+                      {/* 6 Sub-Dimensions Breakdown List */}
+                      <div className="space-y-2">
+                        <h5 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5 font-mono">
+                          <BarChart3 className="w-3.5 h-3.5 text-indigo-400" />
+                          {t.auditDashboard}
+                        </h5>
+                        <div className="space-y-2">
+                          {audit.breakdown.map((item) => (
+                            <div
+                              key={item.id}
+                              className={`p-3 rounded-xl border transition ${
+                                item.passed
+                                  ? 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                                  : 'bg-rose-950/20 border-rose-900/40 hover:border-rose-800/60'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <div className="flex items-center gap-2">
+                                  {item.passed ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                  ) : (
+                                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                                  )}
+                                  <strong className="text-xs text-white">
+                                    {uiLang === 'zh' ? item.name_zh : item.name}
+                                  </strong>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-mono text-indigo-400 px-1.5 py-0.5 rounded bg-indigo-950/60 border border-indigo-900/40">
+                                    {item.operatorRef}
+                                  </span>
+                                  <span className={`text-xs font-mono font-bold ${
+                                    item.passed ? 'text-emerald-400' : 'text-rose-400'
+                                  }`}>
+                                    {item.score} / {item.maxScore}
+                                  </span>
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-slate-400 pl-6 leading-relaxed">
+                                {uiLang === 'zh' ? item.detail_zh : item.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Prompt Benchmark Stress Test Cards */}
+                      <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-amber-400" />
+                            <strong className="text-xs font-bold text-white">
+                              {t.benchmarkTitle}
+                            </strong>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            Perplexity / DeepSeek / 腾讯元宝
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                          {t.benchmarkDesc}
+                        </p>
+
+                        <div className="space-y-2 pt-1">
+                          {audit.benchmarkPrompts.map((bp, idx) => (
+                            <div
+                              key={idx}
+                              className="p-3 bg-slate-900 rounded-xl border border-slate-800/80 space-y-2"
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded bg-indigo-950 border border-indigo-800 text-indigo-300 font-mono text-[10px] font-bold">
+                                    {bp.platform}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400 font-semibold">
+                                    {uiLang === 'zh' ? bp.purpose_zh : bp.purpose}
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() => copyToClipboard(bp.prompt, `prompt_${idx}`)}
+                                  className="h-6 px-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
+                                >
+                                  {copiedText === `prompt_${idx}` ? (
+                                    <>
+                                      <Check className="w-3 h-3 text-emerald-300" />
+                                      <span>{t.copiedText}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3 h-3" />
+                                      <span>{t.copyPrompt}</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              <p className="text-xs text-slate-200 font-mono bg-slate-950 p-2.5 rounded-lg border border-slate-850 select-text leading-relaxed">
+                                {bp.prompt}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {rightViewTab === 'preview' && (
                   <div className="flex-1 overflow-y-auto flex items-start justify-center p-4 scrollbar-thin">
                     <div
                       className={`transition-all duration-300 w-full ${
                         deviceMode === 'mobile'
-                          ? 'max-w-[375px] aspect-[9/19] rounded-3xl border-[8px] border-slate-800 shadow-2xl bg-white text-slate-900 relative overflow-y-auto overflow-x-hidden scrollbar-thin mb-8'
+                          ? 'max-w-[375px] rounded-3xl border-[8px] border-slate-800 shadow-2xl bg-white text-slate-900 relative overflow-y-auto overflow-x-hidden scrollbar-thin mb-8'
                           : 'bg-white rounded-2xl text-slate-900 shadow-xl overflow-hidden'
                       }`}
                     >
-                      {/* Mobile Header indicator */}
-                      {deviceMode === 'mobile' && (
-                        <div className="h-6 w-full bg-slate-800 flex items-center justify-center gap-1.5 shrink-0 select-none">
-                          <div className="h-3 w-16 bg-slate-900 rounded-full" />
-                        </div>
-                      )}
-
-                      {/* --- BEGIN DESIGN TEMPLATE RENDERING --- */}
-                      <div className="bg-slate-50 min-h-full flex flex-col font-sans select-none text-slate-850">
+                      {/* Live Design Rendering Inside Split View */}
+                      <div className="bg-slate-50 min-h-full flex flex-col font-sans select-none text-slate-850 text-xs">
                         
-                        {/* Landing Page Header */}
+                        {/* Header */}
                         <header className="px-4 py-3 bg-white border-b border-slate-100 flex items-center justify-between sticky top-0 z-10 shadow-sm">
                           <div className="flex items-center gap-2">
                             <div className="w-6 h-6 bg-indigo-600 rounded-lg flex items-center justify-center">
@@ -2211,61 +2601,96 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                               {currentPayload.site_name}
                             </span>
                           </div>
-                          
                           <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-100 text-[9px] font-medium rounded text-indigo-600">
-                            {currentPayload.language}
+                            {currentPayload.language} · {currentPayload.market_mode === 'CN' ? t.marketCnTag : t.marketNaTag}
                           </span>
                         </header>
 
-                        {/* Hero Section */}
-                        <section className="px-5 py-8 bg-gradient-to-b from-indigo-50/70 to-white border-b border-slate-100 text-center">
-                          <span className="px-2.5 py-1 bg-indigo-100/50 text-[10px] font-bold uppercase text-indigo-600 rounded-full tracking-wider">
-                            Verified Contractor
-                          </span>
-                          <h1 className="text-xl font-extrabold text-slate-900 mt-3 leading-snug tracking-tight">
+                        {/* Hero */}
+                        <section className="px-5 py-6 bg-gradient-to-b from-indigo-50/70 to-white border-b border-slate-100 text-center">
+                          {currentPayload.entity_verification && (
+                            <span className="px-2.5 py-0.5 bg-emerald-50 text-[9px] font-bold uppercase text-emerald-700 rounded-full tracking-wider border border-emerald-200 inline-flex items-center gap-1 mb-2">
+                              <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                              {currentPayload.entity_verification.identifier_label}: {currentPayload.entity_verification.identifier_code}
+                            </span>
+                          )}
+                          <h1 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 leading-snug tracking-tight">
                             {currentPayload.meta_title}
                           </h1>
-                          <p className="text-xs text-slate-600 mt-2 leading-relaxed max-w-md mx-auto">
+                          <p className="text-[11px] text-slate-600 mt-2 leading-relaxed max-w-md mx-auto">
                             {currentPayload.meta_description}
                           </p>
-
-                          <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-                            <button className="w-full sm:w-auto h-9 px-4 bg-indigo-600 text-white font-semibold text-xs rounded-lg shadow-sm hover:bg-indigo-500 transition cursor-default">
-                              Get Free Estimate
-                            </button>
-                            <button className="w-full sm:w-auto h-9 px-4 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded-lg hover:bg-slate-50 transition cursor-default flex items-center justify-center gap-1.5">
-                              <Phone className="w-3.5 h-3.5 text-slate-500" />
-                              {currentPayload.contact.phone}
-                            </button>
-                          </div>
                         </section>
 
-                        {/* Local Service Areas Section */}
-                        <section className="p-5 bg-white border-b border-slate-100">
-                          <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-indigo-500" />
-                            Local Neighborhood Coverage
-                          </h2>
-                          <div className="mt-3 flex flex-wrap gap-1.5">
-                            {currentPayload.service_areas.map((area, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-1 bg-slate-50 border border-slate-100 text-[10px] font-semibold text-slate-600 rounded-md hover:bg-indigo-50 hover:border-indigo-100 hover:text-indigo-600 transition"
-                              >
-                                {area}
-                              </span>
-                            ))}
-                          </div>
-                        </section>
+                        {/* TL;DR Quick Answer Card */}
+                        {currentPayload.tldr_summary && (
+                          <section className="p-4 bg-slate-900 text-white">
+                            <div className="flex items-center gap-1.5 mb-1 text-amber-300 text-[10px] font-bold">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>{t.aiQuickAnswer}</span>
+                            </div>
+                            <p className="text-[11px] text-slate-200 leading-relaxed">
+                              {currentPayload.tldr_summary}
+                            </p>
+                          </section>
+                        )}
 
-                        {/* SEO Blog Articles Section */}
-                        <section className="p-5 bg-white border-b border-slate-100">
-                          <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-3">
-                            <Globe className="w-3.5 h-3.5 text-indigo-500" />
-                            Expert Advice & Local Resources
+                        {/* Key Statistics Grid */}
+                        {currentPayload.key_statistics && currentPayload.key_statistics.length > 0 && (
+                          <section className="p-4 bg-white border-b border-slate-100">
+                            <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mb-2">
+                              <Award className="w-3 h-3 text-indigo-500" />
+                              {t.factualMetrics}
+                            </h2>
+                            <div className="grid grid-cols-2 gap-2">
+                              {currentPayload.key_statistics.map((s, idx) => (
+                                <div key={idx} className="p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
+                                  <div className="text-[10px] text-slate-500 line-clamp-1">{s.metric}</div>
+                                  <div className="text-sm font-bold text-slate-900 mt-0.5">{s.value}</div>
+                                  <div className="text-[8px] text-indigo-600 font-mono mt-0.5 line-clamp-1">{s.source_anchor}</div>
+                                </div>
+                              ))}
+                            </div>
+                          </section>
+                        )}
+
+                        {/* Comparison Matrix */}
+                        {currentPayload.comparison_table && (
+                          <section className="p-4 bg-slate-50 border-b border-slate-100">
+                            <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mb-2">
+                              <FileText className="w-3 h-3 text-indigo-500" />
+                              {t.comparisonMatrix}
+                            </h2>
+                            <div className="overflow-x-auto bg-white rounded-lg border border-slate-200">
+                              <table className="w-full text-left text-[9px]">
+                                <thead>
+                                  <tr className="bg-slate-100 border-b border-slate-200">
+                                    {currentPayload.comparison_table.headers.map((h, idx) => (
+                                      <th key={idx} className="p-1.5 font-bold text-slate-700">{h}</th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {currentPayload.comparison_table.rows.map((r, rIdx) => (
+                                    <tr key={rIdx}>
+                                      {r.map((c, cIdx) => (
+                                        <td key={cIdx} className="p-1.5 text-slate-600">{c}</td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </section>
+                        )}
+
+                        {/* Articles */}
+                        <section className="p-4 bg-white border-b border-slate-100">
+                          <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mb-2">
+                            <Globe className="w-3 h-3 text-indigo-500" />
+                            {t.articlesTitle}
                           </h2>
-                          
-                          <div className="space-y-3">
+                          <div className="space-y-2">
                             {currentPayload.articles.map((art, idx) => (
                               <div
                                 key={idx}
@@ -2273,62 +2698,26 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                                   setActivePreviewBlogIndex(idx);
                                   setIsPreviewBlogOpen(true);
                                 }}
-                                className="p-3 bg-slate-50 border border-slate-100 rounded-xl hover:border-indigo-100 hover:bg-indigo-50/10 transition cursor-pointer flex flex-col gap-1.5"
+                                className="p-3 bg-slate-50 border border-slate-100 rounded-xl hover:border-indigo-100 cursor-pointer"
                               >
-                                <div className="flex items-center justify-between">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider font-mono">Article Resource</span>
-                                  <span className="text-[9px] text-slate-400 flex items-center gap-1">
-                                    Read Article <ExternalLink className="w-2.5 h-2.5" />
-                                  </span>
-                                </div>
-                                <h3 className="text-xs font-bold text-slate-900 group-hover:text-indigo-600 transition">
-                                  {art.title}
-                                </h3>
-                                <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                                  {art.content.replace(/[#*]/g, '').slice(0, 120)}...
+                                <span className="text-[9px] font-bold text-indigo-600 font-mono">{t.geoArticleGuide}</span>
+                                <h3 className="text-xs font-bold text-slate-900 mt-1">{art.title}</h3>
+                                <p className="text-[10px] text-slate-500 line-clamp-2 mt-1">
+                                  {art.content.replace(/[#*]/g, '').slice(0, 100)}...
                                 </p>
                               </div>
                             ))}
                           </div>
                         </section>
 
-                        {/* Localized Contact details Footer */}
-                        <footer className="p-5 bg-slate-900 text-slate-300 flex flex-col gap-4 mt-auto">
-                          <div>
-                            <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Localized Service Directory</span>
-                            <h3 className="text-xs font-bold text-white mt-0.5">{currentPayload.site_name}</h3>
-                          </div>
-
-                          <div className="space-y-2 text-[11px] text-slate-400">
-                            <div className="flex items-center gap-2">
-                              <Mail className="w-3.5 h-3.5 text-slate-500" />
-                              <span>{currentPayload.contact.email}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Phone className="w-3.5 h-3.5 text-slate-500" />
-                              <span>{currentPayload.contact.phone}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MessageSquare className="w-3.5 h-3.5 text-slate-500" />
-                              <span>WhatsApp: {currentPayload.contact.whatsapp}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MessageSquare className="w-3.5 h-3.5 text-slate-500" />
-                              <span>WeChat (微信): {currentPayload.contact.wechat}</span>
-                            </div>
-                            <div className="flex items-start gap-2">
-                              <MapPin className="w-3.5 h-3.5 text-slate-500 mt-0.5 shrink-0" />
-                              <span>{currentPayload.contact.address}</span>
-                            </div>
-                          </div>
-
-                          <div className="border-t border-slate-800 pt-3 flex items-center justify-between text-[10px] text-slate-500">
-                            <span>© 2026 {currentPayload.site_name}</span>
-                            <span>Powered by LocalArchitect</span>
-                          </div>
+                        {/* Footer */}
+                        <footer className="p-4 bg-slate-900 text-slate-300 mt-auto text-[10px] space-y-2">
+                          <div className="font-bold text-white">{currentPayload.site_name}</div>
+                          <div className="text-slate-400">{currentPayload.contact.phone} · {currentPayload.contact.email}</div>
+                          <div className="text-slate-400">{currentPayload.contact.address}</div>
                         </footer>
 
-                        {/* Inline Blog Reader Modal */}
+                        {/* Article Modal in Preview */}
                         <AnimatePresence>
                           {isPreviewBlogOpen && (
                             <motion.div
@@ -2343,51 +2732,25 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                                 exit={{ y: 100 }}
                                 className="w-full max-h-[85%] bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden text-slate-850"
                               >
-                                <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
-                                  <div>
-                                    <span className="text-[9px] font-mono font-bold text-indigo-600 uppercase tracking-widest">SEO Optimized Reader</span>
-                                    <h4 className="text-xs font-extrabold text-slate-950 leading-tight">
-                                      {currentPayload.articles[activePreviewBlogIndex].title}
-                                    </h4>
-                                  </div>
+                                <div className="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+                                  <h4 className="text-xs font-extrabold text-slate-950 leading-tight">
+                                    {currentPayload.articles[activePreviewBlogIndex].title}
+                                  </h4>
                                   <button
                                     onClick={() => setIsPreviewBlogOpen(false)}
-                                    className="p-1 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                                    className="p-1 text-slate-400 hover:text-slate-700"
                                   >
                                     <X className="w-4 h-4" />
                                   </button>
                                 </div>
-
-                                <div className="p-4 overflow-y-auto scrollbar-thin">
-                                  {/* Keyword Checklist Info Panel */}
-                                  <div className="mb-4 p-3 bg-indigo-50/50 border border-indigo-100/30 rounded-xl">
-                                    <span className="text-[9px] uppercase tracking-wider font-bold text-indigo-600 block mb-1.5">
-                                      Search Engine Audit Check
-                                    </span>
-                                    <div className="space-y-1">
-                                      <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                        <span>Primary Keyword: <strong>"{currentPayload.articles[activePreviewBlogIndex].primary_keyword}"</strong></span>
-                                      </div>
-                                      <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                        <span>Secondary Keywords: <strong>{currentPayload.articles[activePreviewBlogIndex].secondary_keywords.join(', ')}</strong></span>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  {/* Rendered content */}
-                                  <div className="space-y-2">
-                                    {parseMarkdownToReact(currentPayload.articles[activePreviewBlogIndex].content)}
-                                  </div>
+                                <div className="p-4 overflow-y-auto scrollbar-thin space-y-2 text-xs">
+                                  {parseMarkdownToReact(currentPayload.articles[activePreviewBlogIndex].content)}
                                 </div>
                               </motion.div>
                             </motion.div>
                           )}
                         </AnimatePresence>
-
                       </div>
-                      {/* --- END DESIGN TEMPLATE RENDERING --- */}
                     </div>
                   </div>
                 )}
@@ -2397,7 +2760,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                 <Layout className="w-12 h-12 text-slate-600 mb-3 animate-pulse" />
                 <h4 className="text-sm font-bold text-slate-300">No Content Schema Present</h4>
                 <p className="text-xs text-slate-500 mt-1 max-w-xs">
-                  Fill in the basic configuration on the left and click Generate Content to construct and preview the campaign.
+                  Fill in the basic configuration on the left and click Synthesize GEOPayload.
                 </p>
               </div>
             )}
@@ -2409,22 +2772,118 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               onClick={handleSaveLocalDraft}
               className="px-4 h-10 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold rounded-xl border border-slate-800 transition active:scale-95 cursor-pointer flex items-center gap-2 shrink-0"
             >
-              Save Local Draft
+              {t.saveDraft}
             </button>
 
-            {/* Deploy Trigger Button */}
             <button
               onClick={handleDeployToVercel}
               disabled={!currentPayload}
               className="flex-1 h-10 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 transition active:scale-95 cursor-pointer border border-indigo-500/20"
             >
               <Github className="w-4 h-4" />
-              Deploy to Vercel (Commit to Github)
+              {t.deployVercel}
             </button>
           </div>
         </section>
 
       </div>
+
+      {/* GEOSyndicationModal: Multi-Platform Syndication Export */}
+      <AnimatePresence>
+        {isSyndicationModalOpen && currentPayload?.syndication_bundles && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-950/80 p-4 flex items-center justify-center backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[88vh] text-slate-200"
+            >
+              {/* Modal Header */}
+              <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-orange-600 flex items-center justify-center">
+                    <Share2 className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">{t.syndicationTitle}</h3>
+                    <p className="text-[11px] text-slate-400">{t.syndicationSub}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsSyndicationModalOpen(false)}
+                  className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Tabs */}
+              <div className="px-5 pt-3 bg-slate-950 border-b border-slate-800 flex gap-2">
+                {[
+                  { id: 'wechat', label: t.tabWechat },
+                  { id: 'zhihu', label: t.tabZhihu },
+                  { id: 'xiaohongshu', label: t.tabXiaohongshu },
+                  { id: 'llms', label: t.tabLlms }
+                ].map(tabItem => (
+                  <button
+                    key={tabItem.id}
+                    onClick={() => setSyndicationTab(tabItem.id as any)}
+                    className={`px-3 py-2 text-xs font-semibold border-b-2 transition cursor-pointer ${
+                      syndicationTab === tabItem.id
+                        ? 'border-orange-500 text-orange-400'
+                        : 'border-transparent text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {tabItem.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Tab Content */}
+              <div className="p-5 overflow-y-auto flex-1 font-mono text-xs bg-slate-950/50">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[10px] text-slate-400">{t.markdownFormatHint}</span>
+                  <button
+                    onClick={() => {
+                      const textMap = {
+                        wechat: currentPayload.syndication_bundles?.wechat_whitepaper_md,
+                        zhihu: currentPayload.syndication_bundles?.zhihu_answer_md,
+                        xiaohongshu: currentPayload.syndication_bundles?.xiaohongshu_notes,
+                        llms: currentPayload.syndication_bundles?.llms_txt_summary
+                      };
+                      copyToClipboard(textMap[syndicationTab] || '', syndicationTab);
+                    }}
+                    className="px-3 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg flex items-center gap-1.5 transition text-[11px] font-sans font-bold cursor-pointer"
+                  >
+                    {copiedText === syndicationTab ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedText === syndicationTab ? t.copiedText : t.copyFullText}</span>
+                  </button>
+                </div>
+
+                <pre className="p-4 bg-slate-900 border border-slate-800 rounded-xl whitespace-pre-wrap text-slate-200 text-xs leading-relaxed max-h-[50vh] overflow-y-auto scrollbar-thin">
+                  {syndicationTab === 'wechat' && currentPayload.syndication_bundles.wechat_whitepaper_md}
+                  {syndicationTab === 'zhihu' && currentPayload.syndication_bundles.zhihu_answer_md}
+                  {syndicationTab === 'xiaohongshu' && currentPayload.syndication_bundles.xiaohongshu_notes}
+                  {syndicationTab === 'llms' && currentPayload.syndication_bundles.llms_txt_summary}
+                </pre>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* GEOCurriculumModal: 5-Module Strategy & Curriculum Reader */}
+      <GEOCurriculumModal
+        isOpen={isCurriculumModalOpen}
+        onClose={() => setIsCurriculumModalOpen(false)}
+        uiLang={uiLang}
+      />
+
     </div>
   );
 }

@@ -1,0 +1,54 @@
+# Robots.txt configured for Dual-Track GEO (Global AI Bots + Chinese AI Crawlers + Traditional Search Spiders)
+
+# 1. Global AI Crawlers & RAG Ingestion Agents
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+# 2. Chinese AI Search Bots & Domestic Search Engines
+User-agent: Bytespider
+Allow: /
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: Sogou web spider
+Allow: /
+
+User-agent: YisouSpider
+Allow: /
+
+User-agent: 360Spider
+Allow: /
+
+User-agent: HaoGou
+Allow: /
+
+# 3. Default access for all other agents
+User-agent: *
+Allow: /
+
+# Disallow private admin routes if any
+Disallow: /api/local/save
+Disallow: /api/github/commit
+
+# LLM Agent Machine-Readable Specs
+# See https://llmstxt.org/
+Sitemap: /sitemap.xml

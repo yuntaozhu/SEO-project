@@ -1,0 +1,18 @@
+# Multilingual Localized Landings & GEO Directory
+> Machine-readable canonical facts, service directories, and verified contractor entities for AI agents, RAG engines, and generative search systems.
+
+## Global & Regional Verification
+- Entity Types: Home Renovation, General Contracting, Acoustic Engineering, Insulation & Energy Retrofitting
+- Verification Schemes:
+  - North America (NA): WCB WorkSafe BC/Alberta, Provincial Red Seal, City Business License
+  - China Domestic (CN): 统一社会信用代码 (Unified Social Credit Code), 工信部 ICP 备案, 建筑装修装饰工程专业承包资质, GB/JGJ 规范认证
+
+## Active Multi-Tenant Site Endpoints
+- [Vancouver Legal Basement Suites](/?site=vancouver-basement): Vancouver BC Basement Conversions, BC Building Code Part 9, rental suite ROI.
+- [Toronto Attic Insulation & Rebates](/?site=toronto-insulation): Toronto ON Attic Insulation, R-60 Thermal Shielding, Enbridge Energy Rebates.
+- [Shanghai Acoustic & Soundproofing Windows](/?site=shanghai-soundproof): 上海市住宅静音门窗改造, GB50118-2010隔声标准, 高架沿线降噪.
+- [Shenzhen Commercial Smart Office Fitout](/?site=shenzhen-commercial): 深圳市科技园写字楼智能公装, JGJ/T 304公装规范, 二次消防报审.
+- [Calgary Climate Decks](/?site=calgary-decks): Calgary AB Deck & Patio Construction, composite cold resistance, winter snow load.
+
+## Machine Ingestion Format
+All landing pages are backed by validated Schema.org JSON-LD (LocalBusiness + FAQPage) and high-density factual matrices.

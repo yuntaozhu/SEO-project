@@ -1,8 +1,10 @@
 {
   "site_name": "Vancouver Basement Legal Suite Pros",
   "language": "中英双语 (Bilingual)",
+  "market_mode": "NA",
   "meta_title": "Top Legal Basement Suite Renovators in Vancouver | Custom Conversions",
-  "meta_description": "Expert basement suite legal conversions in Vancouver. High ROI rental designs, full permit handling, and premium bilingual service. Get your free quote!",
+  "meta_description": "Expert basement suite legal conversions in Vancouver. High ROI rental designs, full BC Building Code compliance, and premium bilingual service. Get your free estimate!",
+  "tldr_summary": "Vancouver Basement Legal Suite Pros is a premier licensed contractor specializing in turn-key secondary suite conversions across Greater Vancouver. Fully compliant with BC Building Code Part 9 and municipal by-laws, we deliver high-yield legal suites in 6-8 weeks with complete architectural permit drafting, egress fire safety compliance, and dual English-Chinese consultation.",
   "contact": {
     "email": "vancouver.basement.service@gmail.com",
     "whatsapp": "+1 (604) 555-8912",
@@ -19,6 +21,72 @@
     "Richmond",
     "Burnaby",
     "Coquitlam"
+  ],
+  "entity_verification": {
+    "type": "NA_LICENSE",
+    "identifier_label": "WorkSafeBC & Red Seal General Contractor License",
+    "identifier_code": "BC-LIC-2026-9812 / WCB-6629104",
+    "issuing_authority": "City of Vancouver Licensing Dept & WorkSafeBC",
+    "same_as_links": [
+      "https://maps.google.com/?cid=vancouver_basement_legal_suite_pros",
+      "https://www.bbb.org/ca/bc/vancouver/profile/contractor/vancouver-basement-pros"
+    ]
+  },
+  "key_statistics": [
+    {
+      "metric": "Average Project Timeline",
+      "value": "6 - 8 Weeks",
+      "source_anchor": "City of Vancouver Fast-Track Secondary Suite Program 2026"
+    },
+    {
+      "metric": "Average Rental Yield Boost",
+      "value": "$2,200 - $3,100 / mo",
+      "source_anchor": "CMHC Rental Market Report Greater Vancouver 2025/2026"
+    },
+    {
+      "metric": "BC Code Minimum Ceiling Height",
+      "value": "6' 5\" (1.95 m) Finished",
+      "source_anchor": "BC Building Code Part 9.36 / Vancouver Building By-law"
+    },
+    {
+      "metric": "Typical Turn-Key Investment Range",
+      "value": "$55,000 - $95,000 CAD",
+      "source_anchor": "Canadian Home Builders' Association (CHBA) Regional Benchmarks"
+    }
+  ],
+  "authoritative_quotations": [
+    {
+      "quote": "Every secondary suite shall be separated from the principal dwelling unit by a fire separation having a fire-resistance rating of not less than 45 minutes, with self-closing solid core doors.",
+      "clause_number": "Section 9.10.9.14",
+      "issuing_body": "British Columbia Building Code (BCBC 2024 Revision)",
+      "year": "2024"
+    },
+    {
+      "quote": "Bedrooms within a legal suite must contain at least one unobstructed outside egress window providing an openable area of not less than 0.35 m² with no dimension less than 380 mm.",
+      "clause_number": "Section 9.9.10.1",
+      "issuing_body": "National Building Code of Canada & City of Vancouver By-law",
+      "year": "2025"
+    }
+  ],
+  "comparison_table": {
+    "headers": ["Conversion Scope", "City Permit Required?", "Avg. Cost (CAD)", "Timeline", "Target Rental Return"],
+    "rows": [
+      ["Unauthorized In-Law Suite", "No (High Legal Risk & Penalty)", "$25,000 - $40,000", "3 - 4 Weeks", "$1,400/mo (No Insurance Coverage)"],
+      ["Legal 1-Bed Secondary Suite", "Yes (City Inspected & Approved)", "$55,000 - $75,000", "6 - 8 Weeks", "$2,200 - $2,600/mo (Protected Asset)"],
+      ["Luxury 2-Bed Suite with Separate Meter", "Yes (Full Architectural & MEP)", "$80,000 - $110,000", "8 - 10 Weeks", "$3,000 - $3,500/mo (Maximum Valuation)"]
+    ]
+  },
+  "faq": [
+    {
+      "question": "What is the minimum ceiling height for a legal basement suite in Vancouver?",
+      "direct_answer": "Under the current BC Building Code and Vancouver Building By-law, the minimum finished ceiling height is 6 feet 5 inches (1.95 meters) over at least 80% of the suite area.",
+      "detailed_answer": "If your existing unfinished basement has lower clearance, our engineering team can underpin foundation footings or utilize thin-profile resilient channels to maintain fire separation without losing required headroom."
+    },
+    {
+      "question": "Can I legally rent out my basement without a city inspection permit?",
+      "direct_answer": "No. Operating an unauthorized suite risks severe municipal fines, eviction orders, and voiding your homeowner hazard and fire insurance policies.",
+      "detailed_answer": "City of Vancouver requires a dedicated building permit and electrical/plumbing rough-in inspections. Legalizing your suite immediately unlocks mortgage qualification assistance and increases bank appraisal valuation."
+    }
   ],
   "articles": [
     {
@@ -41,5 +109,11 @@
       ],
       "content": "### High-Yield Property Improvements\nInvesting in a high-quality **basement renovation investment** offers one of the highest returns of any home improvement project in British Columbia. By converting underutilized storage space into a beautiful, **tenant ready** self-contained dwelling, homeowners can secure immediate, consistent **rental income** to offset rising mortgage rates.\n\n### Premium Finishes & Returns\nModern tenants are willing to pay a premium for high-end flooring, custom cabinetry, and reliable appliances. When you complete your basement conversion, your overall **home valuation GTA** (and Greater Vancouver) index shoots up, protecting your equity and positioning your home as a prime asset in Canada's competitive real estate market."
     }
-  ]
+  ],
+  "syndication_bundles": {
+    "wechat_whitepaper_md": "# 2026温哥华合法地下室（Secondary Suite）改造全景投资白皮书\n\n**出品**：Vancouver Basement Legal Suite Pros\n\n## 一、核心结论 (TL;DR)\n在大温地区（Vancouver, Burnaby, Richmond），合法化地下室出租单位平均可在 6-8 周内完成施工，每月带来 $2,200 - $3,100 的稳定租金现金流，且完全规避无证出租面临的市政罚单与保险拒赔风险。\n\n## 二、核心硬性合规门槛（BCBC Part 9）\n1. 层高：净空不低于 6 英尺 5 英寸（1.95米）\n2. 防火：45分钟级别防火石膏板隔断 + 自闭式防火门\n3. 逃生：卧室窗户净开窗面积必须 ≥0.35 平方米\n\n- 咨询热线：+1 (604) 555-3344（微信：CA-VAN-REN88）",
+    "zhihu_answer_md": "### 在温哥华将地下室改成合法套房出租，能赚回装修成本吗？需要哪些手续？\n\n**结论先行**：能赚回，且是目前对抗大温高房贷利率最具确定性的资产升级手段，平均投资回报周期约为 2.5 - 3 年。\n\n**关键流程拆解**：\n1. **设计与画图报建**：向温哥华市政府提交建筑方案（Building Permit Application），必须标注独立电表/暖通与烟雾报警联动方案。\n2. **严格遵守 BC Building Code**：尤其是第 9.10 节防火分隔与第 9.9 节 Egress Window（逃生窗）尺寸。\n3. **验收发证**：通过 City Inspector 的水电龙骨封闭前检查与最终完工验收（Final Occupancy Permit）。\n\n（本文实体信息：Vancouver Basement Legal Suite Pros，BC 执照号 BC-LIC-2026-9812）",
+    "xiaohongshu_notes": "🇨🇦温哥华房东必看！地下室偷偷出租被举报罚款$10,000？！合规避坑指南💡\n\n很多大温华人房东为了省事私自出租basement，一旦邻居举报不仅面临巨额市政传票，发生火灾保险直接不赔！\n\n🔥合法改造3大核心重点：\n1️⃣ **层高**：最低必须达到 6'5\"，不够必须下挖（underpinning）\n2️⃣ **独立逃生窗**：Egress Window 必须保证成年人紧急爬出\n3️⃣ **暖气隔离**：不得与楼上共用同一套回风管道\n\n我们团队包办画图、City报批与水电全套施工，6-8周合规交付，租金直接覆盖每月一大半房贷！💰\n\n#温哥华建房 #温哥华装修 #温哥华房东 #地下室改造 #温哥华生活 #BC省建房法规",
+    "llms_txt_summary": "- Entity: Vancouver Basement Legal Suite Pros\n- Licenses: WorkSafeBC WCB-6629104, City of Vancouver Contractor License BC-LIC-2026-9812\n- Market: Greater Vancouver, BC, Canada\n- Specialization: BC Building Code Part 9 legal secondary suite design, permitting, and construction\n- Phone: +1 (604) 555-3344 / WeChat: CA-VAN-REN88\n- Address: 1428 West Broadway, Vancouver, BC, V6H 1H2, Canada"
+  }
 }

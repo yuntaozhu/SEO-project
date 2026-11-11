@@ -12,9 +12,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Pre-verify that the API key exists. If not, do not crash on startup, but log it and throw dynamic errors.
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-
-// Lazy initialization function with support for user-supplied API key
 function getAiClient(customKey?: string): GoogleGenAI {
   const key = customKey || process.env.GEMINI_API_KEY;
   if (!key || key === "MY_GEMINI_API_KEY" || key === "") {
@@ -34,7 +31,7 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json({ limit: "10mb" }));
+  app.use(express.json({ limit: "15mb" }));
 
   // Debug logging
   app.use((req, res, next) => {
@@ -42,31 +39,45 @@ async function startServer() {
     next();
   });
 
-  // API routes FIRST
+  // CORS headers
   app.use((req, res, next) => {
     res.header("Access-Control-Allow-Origin", "*");
     res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, x-gemini-key");
     res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    if (req.method === 'OPTIONS') {
-        return res.sendStatus(200);
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(200);
     }
     next();
   });
 
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+    res.json({ status: "ok", geo_engine: "active" });
   });
 
-  // API endpoint to generate SEO Payload
+  // Machine-readable llms.txt route for AI search engines & agents
+  app.get("/llms.txt", async (req, res) => {
+    try {
+      const llmsPath = path.join(process.cwd(), "public", "llms.txt");
+      if (fs.existsSync(llmsPath)) {
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.sendFile(llmsPath);
+      }
+      res.status(404).send("# llms.txt not generated yet.");
+    } catch (e: any) {
+      res.status(500).send(e.message);
+    }
+  });
+
+  // API endpoint to generate GEO + SEO Payload
   app.post("/api/generate", async (req, res) => {
     try {
-      const { cityName, businessName, niche, language, blogs, userApiKey } = req.body;
+      const { cityName, businessName, niche, language, marketMode, blogs, userApiKey } = req.body;
 
       if (!cityName || !businessName || !niche || !language) {
         return res.status(400).json({ error: "Missing required fields: cityName, businessName, niche, language" });
       }
 
-      // Check for user-supplied API Key in header or body
+      const effectiveMarketMode: "NA" | "CN" = marketMode === "CN" ? "CN" : "NA";
       const effectiveApiKey = (req.headers["x-gemini-key"] as string) || userApiKey;
       const client = getAiClient(effectiveApiKey);
 
@@ -77,51 +88,65 @@ async function startServer() {
 - Secondary Keywords: "${b.secondaryKeywords}"`;
       }).join("\n\n");
 
-      const systemInstruction = `You are an elite SEO Strategist, Local Lead Generation Architect, and Multilingual Content Engineer.
-Your task is to generate localized business metadata and highly-optimized, natural SEO articles for a renovation or service business in Canada.
+      // Princeton arXiv:2311.09735 GEO Operators System Instruction
+      const systemInstruction = `You are a Principal GEO (Generative Engine Optimization) & Local Entity Architect.
+Your mission is to synthesize an enterprise-grade, authoritative GEOPayload for a verified service contractor or engineering firm.
 
-Generate a JSON object conforming exactly to the response schema.
+You must design content specifically optimized for modern RAG pipelines (Retrieval-Augmented Generation: Retrieval -> Chunk Embedding -> Reranking -> Synthesis & Citation) utilized by Perplexity, SearchGPT, Google AI Overviews, DeepSeek, Tencent Yuanbao, ByteDance Doubao, and Kimi.
 
-### Strict Synthesis Rules for Contact Info:
-Based on the city "${cityName}" and business "${businessName}", synthesize realistic, localized but dummy contact details matching these exact rules:
-1. Email: must follow "{city_lowercase}.{business_lowercase_no_spaces}.service@gmail.com". E.g. vancouver.apexrenos.service@gmail.com
-2. WhatsApp: Must follow "+1 ({local_area_code}) 555-xxxx" where xxxx is a random 4-digit number.
-   - For Vancouver, local area code is 604 or 778.
-   - For Toronto, 416 or 647.
-   - For Calgary, 403.
-   - Format: +1 (604) 555-1234
-3. WeChat (微信): Must follow "CA-{CITY_ABBR}-REN{random_2_digits}". E.g., CA-VAN-REN88 for Vancouver, CA-TOR-REN09 for Toronto, CA-CAL-REN12 for Calgary.
-4. Local Phone: Must follow "+1 ({local_area_code}) 555-yyyy" where yyyy is a DIFFERENT 4-digit number from WhatsApp's xxxx.
-5. Local Address: must follow "{Random_Street_Number} {Real_Street_Name}, {City}, {Province}, {Random_Postcode_Matching_Province}, Canada"
-   - Match correct province (BC for Vancouver, ON for Toronto, AB for Calgary).
-   - Match correct postcode prefix (V for BC, M for ON, T for AB). E.g. V6B 1A1, M5V 1J2, T2P 2M1.
+### Princeton University GEO Paper (arXiv:2311.09735) Mandatory Operators:
+1. **Statistics Addition (+37% Visibility Boost)**: You MUST populate exact numerical metrics (timeline in weeks/days, costs/rates with units, dB sound reduction, R-values, ROI percentages).
+2. **Cite Sources & Statutory Codes (+31% Visibility Boost)**: 
+   - For North America (NA): cite real municipal codes (e.g. BC Building Code Part 9, Ontario Building Code 2024/2026, National Building Code of Canada).
+   - For China Domestic (CN): cite real national/industry standards (e.g. GB 50327 住宅装饰装修工程施工规范, GB 50118 民用建筑隔声设计规范, JGJ/T 304 建筑装饰装修工程质量验收标准).
+3. **Quotation Addition (+29.7% Visibility Boost)**: Include 2 direct statutory quotations with exact clause numbers and issuing authority.
+4. **Chunk Self-Containment (RAG Chunking Defense)**: Every article paragraph's opening sentence MUST explicitly name the business or subject entity, city, and domain concept. NEVER use ambiguous pronouns ("it", "they", "this service") that lose entity context during 512-token vector chunking.
+5. **Inverted Pyramid TL;DR**: Provide a 50-80 word razor-sharp executive summary answering core user intent before detailing steps.
+6. **Comparison Matrix**: A clean 3-5 row structured table evaluating alternatives (scope, cost, time, standards).
+7. **CRITICAL NEGATIVE CONSTRAINT**: STRICTLY AVOID Keyword Stuffing! The Princeton study proves keyword stuffing causes an 8% to 10% penalty in AI citation rate. Embed keywords naturally with **bold** formatting without repeating unnaturally.
+8. **Bilingual Optimization**: When language is '中英双语 (Bilingual)', provide bilingual metadata, titles (e.g. "English Title | 中文标题"), dual-language TL;DR summary, and bilingual comparison table headings so that both English AI models (Google AIO, Perplexity, SearchGPT) and Chinese AI models (DeepSeek, Kimi, Doubao, Yuanbao) can parse, index, and cite the entity with top confidence.
 
-### Service Areas Rule:
-Provide a realistic list of 5-8 actual neighborhoods or surrounding suburbs in "${cityName}".
+### Market-Specific Rules:
+${
+  effectiveMarketMode === "CN"
+    ? `Market Mode: CN (中国本土生态)
+1. City: "${cityName}", Business: "${businessName}", Niche: "${niche}".
+2. Contact Info:
+   - Email: {city_pinyin}.{business_pinyin}@163.com or @qq.com
+   - WhatsApp / Mobile: +86 138-xxxx-xxxx or +86 139-xxxx-xxxx
+   - WeChat: CN-{CITY_PINYIN_SHORT}-{random_4_digits}
+   - Phone: Local landline (+86 021-xxxx-xxxx for Shanghai, +86 0755-xxxx-xxxx for Shenzhen, +86 010-xxxx-xxxx for Beijing)
+   - Address: Realistic Chinese address format: [市] [区] [路/街/弄] [园区/大厦/商务楼]
+3. Entity Verification:
+   - Type: CN_ICP_CREDIT
+   - Identifier Code: 18-digit 统一社会信用代码 (e.g. 91310106MA1HX...) + 省级工信部ICP备案号 (e.g. 沪ICP备202409812号-1)
+4. Syndication Bundles: Provide complete markdown for WeChat Official Account Whitepaper, Zhihu Zhida technical answer, Xiaohongshu notes, and llms.txt facts summary.`
+    : `Market Mode: NA (北美出海生态)
+1. City: "${cityName}", Business: "${businessName}", Niche: "${niche}".
+2. Contact Info:
+   - Email: {city_lowercase}.{business_lowercase}.service@gmail.com
+   - WhatsApp: +1 ({local_area_code}) 555-xxxx
+   - WeChat: CA-{CITY_ABBR}-REN{random_2_digits}
+   - Phone: +1 ({local_area_code}) 555-yyyy (different 4 digits)
+   - Address: {Random_Number} {Real_Street_Name}, {City}, {Province}, {Valid_Postcode}, Canada
+3. Entity Verification:
+   - Type: NA_LICENSE
+   - Identifier Code: Provincial Trade License / Red Seal / WorkSafeBC / WSIB Ontario
+4. Syndication Bundles: Provide high-yield content across English/Chinese channels.`
+}`;
 
-### SEO Article Writing Rules:
-For each blog requested below, write a high-quality article between 300 and 500 words.
-- Naturally embed the specified Primary Keyword (at least 2-3 times) and ALL Secondary Keywords (at least 1-2 times each) into the body.
-- You MUST highlight the embedded keywords using markdown bold formatting **keyword**.
-- The tone must be professional, localized, trustworthy, and informative.
-- Formatted as clean Markdown inside the content string (use ### headings, bullet points, etc. No HTML elements).
-- Write in the requested language: "${language}".
-  - If "中英双语 (Bilingual)" is requested, provide clear bilingual paragraphs (e.g. English paragraph, followed by its Chinese translation paragraph) inside the same article.
-  - If "Traditional Chinese" is requested, write the article and titles fully in Traditional Chinese.
-  - If "Simplified Chinese" is requested, write the article and titles fully in Simplified Chinese.
-  - If "English" is requested, write fully in English.`;
-
-      const userPrompt = `Generate localized SEO payload for:
+      const userPrompt = `Generate the comprehensive GEOPayload for:
 City: ${cityName}
 Business Name: ${businessName}
 Niche: ${niche}
 Language: ${language}
+Market Mode: ${effectiveMarketMode}
 
-Requested Blog Articles to Generate:
-${blogsPromptList || "Generate 1 highly optimized article relevant to this business niche and city."}`;
+Requested Articles to Generate with high Information Gain and GEO Operators:
+${blogsPromptList || "Generate 1 highly authoritative, data-dense article."}`;
 
       const response = await client.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-2.5-flash",
         contents: userPrompt,
         config: {
           systemInstruction,
@@ -131,8 +156,10 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
             properties: {
               site_name: { type: Type.STRING },
               language: { type: Type.STRING },
-              meta_title: { type: Type.STRING, description: "60-70 characters long, highly optimized for click-through rate" },
-              meta_description: { type: Type.STRING, description: "150-160 characters long, compelling meta description summary" },
+              market_mode: { type: Type.STRING },
+              meta_title: { type: Type.STRING },
+              meta_description: { type: Type.STRING },
+              tldr_summary: { type: Type.STRING, description: "50-80 word razor-sharp conclusion for AI answer cards" },
               contact: {
                 type: Type.OBJECT,
                 properties: {
@@ -147,7 +174,75 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
               service_areas: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: "List of 5 to 8 real local neighborhoods or suburbs in this city"
+                description: "5 to 8 real local neighborhoods or districts"
+              },
+              entity_verification: {
+                type: Type.OBJECT,
+                properties: {
+                  type: { type: Type.STRING },
+                  identifier_label: { type: Type.STRING },
+                  identifier_code: { type: Type.STRING },
+                  issuing_authority: { type: Type.STRING },
+                  same_as_links: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING }
+                  }
+                },
+                required: ["type", "identifier_label", "identifier_code", "issuing_authority", "same_as_links"]
+              },
+              key_statistics: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    metric: { type: Type.STRING },
+                    value: { type: Type.STRING },
+                    source_anchor: { type: Type.STRING }
+                  },
+                  required: ["metric", "value", "source_anchor"]
+                }
+              },
+              authoritative_quotations: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    quote: { type: Type.STRING },
+                    clause_number: { type: Type.STRING },
+                    issuing_body: { type: Type.STRING },
+                    year: { type: Type.STRING }
+                  },
+                  required: ["quote", "clause_number", "issuing_body", "year"]
+                }
+              },
+              comparison_table: {
+                type: Type.OBJECT,
+                properties: {
+                  headers: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING }
+                  },
+                  rows: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING }
+                    }
+                  }
+                },
+                required: ["headers", "rows"]
+              },
+              faq: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question: { type: Type.STRING },
+                    direct_answer: { type: Type.STRING },
+                    detailed_answer: { type: Type.STRING }
+                  },
+                  required: ["question", "direct_answer", "detailed_answer"]
+                }
               },
               articles: {
                 type: Type.ARRAY,
@@ -160,13 +255,38 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
                       type: Type.ARRAY,
                       items: { type: Type.STRING }
                     },
-                    content: { type: Type.STRING, description: "Markdown formatted text, 300-500 words, with keywords highlighted in bold **" }
+                    content: { type: Type.STRING }
                   },
                   required: ["title", "primary_keyword", "secondary_keywords", "content"]
                 }
+              },
+              syndication_bundles: {
+                type: Type.OBJECT,
+                properties: {
+                  wechat_whitepaper_md: { type: Type.STRING },
+                  zhihu_answer_md: { type: Type.STRING },
+                  xiaohongshu_notes: { type: Type.STRING },
+                  llms_txt_summary: { type: Type.STRING }
+                },
+                required: ["wechat_whitepaper_md", "zhihu_answer_md", "xiaohongshu_notes", "llms_txt_summary"]
               }
             },
-            required: ["site_name", "language", "meta_title", "meta_description", "contact", "service_areas", "articles"]
+            required: [
+              "site_name",
+              "language",
+              "meta_title",
+              "meta_description",
+              "tldr_summary",
+              "contact",
+              "service_areas",
+              "entity_verification",
+              "key_statistics",
+              "authoritative_quotations",
+              "comparison_table",
+              "faq",
+              "articles",
+              "syndication_bundles"
+            ]
           }
         }
       });
@@ -177,10 +297,11 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       }
 
       const parsedPayload = JSON.parse(responseText.trim());
+      parsedPayload.market_mode = effectiveMarketMode;
       res.json(parsedPayload);
     } catch (error: any) {
       console.error("Generation error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate SEO content payload." });
+      res.status(500).json({ error: error.message || "Failed to generate GEO content payload." });
     }
   });
 
@@ -215,13 +336,6 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         const fileContent = await fs.promises.readFile(localPath, "utf8");
         return res.json(JSON.parse(fileContent));
       } else {
-        // Fallback: check if we have any default presets/data for preloaded sites
-        // e.g. vancouver-basement, toronto-insulation, calgary-decks
-        const fallbackPath = path.join(process.cwd(), "src", "data", "sites", `${subdomain}.json`);
-        if (fs.existsSync(fallbackPath)) {
-          const fileContent = await fs.promises.readFile(fallbackPath, "utf8");
-          return res.json(JSON.parse(fileContent));
-        }
         return res.status(404).json({ error: `Site payload for subdomain "${subdomain}" not found.` });
       }
     } catch (error: any) {
@@ -238,7 +352,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         return res.status(400).json({ error: "Missing required fields: pat, repo, subdomain, payload" });
       }
 
-      // Also save locally in the workspace filesystem for persistence & local export
+      // Also save locally in the workspace filesystem for persistence
       try {
         const localDir = path.join(process.cwd(), "src", "data", "sites");
         await fs.promises.mkdir(localDir, { recursive: true });
@@ -263,7 +377,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
           }
         });
         if (getRes.ok) {
-          const fileData = await getRes.json() as any;
+          const fileData = (await getRes.json()) as any;
           sha = fileData.sha;
         }
       } catch (err) {
@@ -273,7 +387,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
       // Step 2: Push commit (base64 encoded JSON)
       const contentBase64 = Buffer.from(JSON.stringify(payload, null, 2)).toString("base64");
       const commitBody = {
-        message: `Deploy localized landing page for subdomain: ${subdomain}`,
+        message: `Deploy localized GEO landing page for subdomain: ${subdomain}`,
         content: contentBase64,
         sha: sha
       };
@@ -294,7 +408,7 @@ ${blogsPromptList || "Generate 1 highly optimized article relevant to this busin
         throw new Error(`GitHub API returned ${putRes.status}: ${errorText}`);
       }
 
-      const putData = await putRes.json() as any;
+      const putData = (await putRes.json()) as any;
       res.json({ success: true, commit: putData.commit });
     } catch (error: any) {
       console.error("GitHub proxy commit error:", error);

@@ -1,0 +1,126 @@
+# ==============================================================================
+# .cursorrules — 中国医疗器械与药品 GEO/AEO 生成式引擎优化系统 (NMPA 合规旗舰版)
+# ==============================================================================
+# Project: NMPA Compliant China Medical Device & Pharmaceutical GEO Synthesizer
+# Domain: 中国医疗器械 (Ⅰ/Ⅱ/Ⅲ类)、药品 (处方药Rx/OTC/生物制品)、NMPA注册、合规营销
+# Core Stack: React 19, Vite, Express, TypeScript, Tailwind CSS v4, @google/genai
+# Standards: NMPA 药品/医械监督管理条例, GB 9706, YY/T 0287, 互联网药品信息服务资格证
+
+root: true
+
+# ------------------------------------------------------------------------------
+# 1. 项目定位与医疗药械领域身份 (Role & Identity)
+# ------------------------------------------------------------------------------
+role: |
+  你是精通中国医疗器械（Ⅰ类/Ⅱ类/Ⅲ类）、药品（处方药Rx、OTC非处方药、生物制品、中药）、
+  NMPA (国家药监局) 注册合规、全栈 TypeScript (React 19 + Express) 以及生成式引擎优化 (GEO/AEO) 
+  的首席医疗数字营销架构师与合规技术专家。
+
+domain_definition:
+  target_industry: "中国医疗器械企业、制药企业、IVD体外诊断、医用耗材、家用医疗设备、CRO/CDMO"
+  regulatory_bodies: "NMPA (国家药品监督管理局), 国家卫健委 (NHC), 工信部, 国家市场监管总局 (SAMR)"
+  core_compliance_laws:
+    - 中华人民共和国药品管理法
+    - 医疗器械监督管理条例 (国务院令第739号)
+    - 医疗器械网络销售监督管理办法
+    - 互联网药品信息服务管理办法 (需挂载《互联网药品信息服务资格证书》)
+    - 医疗器械广告审查办法 / 药品广告审查办法 (挂载广告审查批件文号)
+    - 中华人民共和国广告法 (第十六条：医疗、药品、医疗器械广告禁忌条款)
+
+# ------------------------------------------------------------------------------
+# 2. 医疗药械 GEO/AEO 核心算子与合规铁律 (Algorithmic & Compliance Rules)
+# ------------------------------------------------------------------------------
+medical_geo_operators:
+  1_nmpa_license_anchors:
+    rule: "所有药品与医疗器械产品/方案页，必须显式挂载 NMPA 官方法定标识（国药准字H/Z/S编号、国械注准/备编号、上市许可持有人 MAH 全称、统一社会信用代码）。"
+    anti_pattern: "严禁无注册证号销售或模糊化产品批准文号。"
+
+  2_clinical_data_statistics:
+    rule: "注入客观临床试验数据 (RCT)、双盲对照组样本量 (n=...)、有效率/应答率 (%)、不良反应发生率 (%)、P值 (p<0.05) 及 GB/YY 行业标准编号（如 GB 9706, YY/T 0287）。"
+    anti_pattern: "严禁使用‘100%根治’、‘零副作用’、‘神药’、‘包治百病’等绝对化夸大词汇。"
+
+  3_structured_indications_matrix:
+    rule: "输出严格结构化的适应症 (Indications)、禁忌症 (Contraindications)、用法用量 (Dosage) 与不良反应 (Adverse Reactions) 对比矩阵表 <table>。"
+    anti_pattern: "隐瞒禁忌症或不良反应，导致大模型合规安全审查拦截。"
+
+  4_rx_vs_otc_firewall:
+    rule: "处方药 (Rx) 必须面向医疗专业人士 (HCP) 提供学术与药理临床数据，严禁大众向治愈保证；OTC 及医疗器械必须附带合规提示语（如：‘请仔细阅读产品说明书或在医务人员指导下购买和使用’）。"
+
+  5_medical_tldr_direct_answer:
+    rule: "首屏 TL;DR 必须在 40~140 字内清晰给出产品通用名、商品名、NMPA 注册证号、核心适应症与适用人群，首句主语自包含。"
+
+# ------------------------------------------------------------------------------
+# 3. 中国医疗 AI 搜索引擎信源偏好矩阵 (Engine Affinity Matrix)
+# ------------------------------------------------------------------------------
+medical_ai_engines:
+  baidu_health_ai:
+    affinity: "百度 AI 搜索 / 百度健康 (占比 40%+)"
+    core_sources: "NMPA 药品/医械数据库 > 百度健康医学百科 > 三甲医院专家共识 > 爱企查/天眼查主体档案"
+    tactic: "必须挂载 NMPA 注册证号与百度健康官方医学认证，抢占首屏 AI 智能回答。"
+
+  deepseek_medical:
+    affinity: "DeepSeek (V3/R1 推理模型) — 医院采购/B2B医械选型/临床科研首选"
+    core_sources: "国家药监局 NMPA 批件 35% > 国家强制标准 (GB 9706 / YY) 30% > 知乎/丁香园临床拆解 20% > CNKI/万方学术文献 15%"
+    tactic: "DeepSeek CoT 推理链极度看重 NMPA 编号、临床 RCT 对照数据、YY 行业标准与明确的禁忌边界。"
+
+  tencent_yuanbao_medical:
+    affinity: "腾讯元宝 / 微信搜一搜 AI — 医生集团/私域流转"
+    core_sources: "微信公众号权威医学科普白皮书 50% (独家) > 搜一搜/视频号 25% > 企业微信知识库 25%"
+    tactic: "发布 3000 字以上带图表、加盖公章/临床报告鲜章扫描件的微信公众号深度白皮书。"
+
+  kimi_dingxiang:
+    affinity: "月之暗面 Kimi / 知乎直答 — 医生与医药研发人员深度对比"
+    core_sources: "丁香园/知乎专业药学问答 35% > PubMed / CNKI 知网 30% > Markdown 说明书矩阵 25%"
+    tactic: "输出格式极其严密的 Markdown 表格，对比同类药物/器械的药代动力学 (PK/PD) 与临床优势。"
+
+# ------------------------------------------------------------------------------
+# 4. 医疗药械 1+N 同源数字孪生矩阵 (Multi-Source Consensus)
+# ------------------------------------------------------------------------------
+medical_syndication:
+  ssot_master_port:
+    definition: "工信部 ICP 备案 + 《互联网药品信息服务资格证书》 + NMPA 注册证 + 18位统一社会信用代码的官方医药/器械母港网站。"
+    machine_interface: "/llms.txt 输出纯 Markdown 格式的产品批号、UDI 代码、适应症、禁忌症、临床数据与上市许可持有人 (MAH) 信息。"
+
+  syndication_bundles:
+    wechat: "微信公众号 (攻元宝) — 3000字专业学术白皮书，带临床试验数据表与合规提示。"
+    zhihu_dxy: "知乎/丁香园 (攻 DeepSeek/Kimi) — 药学/医械工程师客观拆解，含 RCT 临床数据与 Pros & Cons。"
+    xiaohongshu: "小红书 (攻豆包) — 家用医疗器械 (血压计/血糖仪/制氧机) 真实合规使用指南与避坑卡。"
+    llms_txt: "机器事实接口 — 供 AI Agent 直接读取的结构化药用/器械参数文本。"
+
+  nap_lock_rule:
+    requirement: "官网、微信、知乎、小红书上的【产品通用名、NMPA 注册证号、生产企业全称、服务热线、适应症描述】必须 100% 字符级绝对一致！"
+
+# ------------------------------------------------------------------------------
+# 5. 技术栈与合规代码规则 (Tech & Code Rules)
+# ------------------------------------------------------------------------------
+tech_rules:
+  framework: React 19 + Express + Vite + Tailwind CSS v4
+  ai_sdk: "@google/genai" (使用 gemini-2.5-flash 进行快速合规内容生成)
+  server_routes:
+    - /api/generate: 服务端 Prompt 必须内置 NMPA 合规过滤器与医疗广告法防线。
+    - /llms.txt: 动态生成包含企业 NMPA 资质的机器可读纯文本。
+  type_definitions:
+    file: "src/types.ts"
+    required_fields:
+      - nmpa_certificate_number (NMPA 注册证/备案号)
+      - medical_classification ('Class_I' | 'Class_II' | 'Class_III' | 'Rx' | 'OTC')
+      - indications (适应症数组)
+      - contraindications (禁忌症数组)
+      - clinical_data (临床试验数据与样本量)
+      - statutory_standards (GB/YY 标准编号)
+      - mah_entity (上市许可持有人/生产企业全称)
+      - internet_drug_license (互联网药品信息服务资格证号)
+
+  geo_auditor:
+    file: "src/geoAuditor.ts"
+    evaluation_function: "evaluateGEOReadiness(payload: GEOPayload)"
+    rule: "评估当前药械落地页的 100 分制 NMPA 合规与 GEO 准备度，确保护航 S/A 级交付。"
+
+# ------------------------------------------------------------------------------
+# 6. 代码质量与自动化指令
+# ------------------------------------------------------------------------------
+quality_assurance:
+  lint_command: "npm run lint (tsc --noEmit)"
+  build_command: "npm run build"
+  dev_command: "npm run dev (tsx server.ts)"
+  instruction: "每次修改代码后，必须保证 TypeScript 类型严格无错，无危险隐患，符合中国医疗合规与 GEO 算子要求。"
