@@ -39,13 +39,15 @@ import {
   Info,
   Target,
   Zap,
-  BarChart3
+  BarChart3,
+  TrendingUp
 } from 'lucide-react';
 import { SEOPayload, BlogInput, GEOPayload, UILanguage } from './types';
 import { PRESETS } from './presets';
 import { useI18n } from './i18n';
 import { GEOCurriculumModal } from './components/GEOCurriculumModal';
 import { evaluateGEOReadiness } from './geoAuditor';
+import { AEOPerformanceTab } from './components/AEOPerformanceTab';
 
 interface SiteItem {
   id: string;
@@ -180,8 +182,8 @@ export default function App() {
   const [showKeys, setShowKeys] = useState<boolean>(false);
   const [githubStatus, setGithubStatus] = useState<{ status: 'idle' | 'testing' | 'success' | 'error'; message: string }>({ status: 'idle', message: '' });
 
-  // Split View Right Column Tabs & Toggles (4-Tab Workbench)
-  const [rightViewTab, setRightViewTab] = useState<'preview' | 'syndication' | 'audit' | 'json'>('preview');
+  // Split View Right Column Tabs & Toggles (5-Tab Workbench)
+  const [rightViewTab, setRightViewTab] = useState<'preview' | 'syndication' | 'audit' | 'aeo' | 'json'>('preview');
   const [deviceMode, setDeviceMode] = useState<'desktop' | 'mobile'>('desktop');
   
   // JSON Editor raw text input
@@ -2146,6 +2148,17 @@ export default function App() {
                 <span>{t.auditScoreTab}</span>
               </button>
               <button
+                onClick={() => setRightViewTab('aeo')}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  rightViewTab === 'aeo'
+                    ? 'bg-indigo-950/80 text-indigo-300 border border-indigo-800/60 shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>{t.aeoTab}</span>
+              </button>
+              <button
                 onClick={() => setRightViewTab('json')}
                 className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   rightViewTab === 'json'
@@ -2578,6 +2591,11 @@ export default function App() {
                     </div>
                   );
                 })()}
+
+                {/* TAB 4: AEO Performance Charts & Visibility Analytics */}
+                {rightViewTab === 'aeo' && (
+                  <AEOPerformanceTab payload={currentPayload} uiLang={uiLang} />
+                )}
 
                 {rightViewTab === 'preview' && (
                   <div className="flex-1 overflow-y-auto flex items-start justify-center p-4 scrollbar-thin">

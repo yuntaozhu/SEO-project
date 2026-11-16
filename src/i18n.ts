@@ -129,6 +129,7 @@ export const I18N = {
     // New 4-Tab Workbench & Auditor keys
     syndicationTab: '同源分发与 llms.txt',
     auditScoreTab: 'GEO 算子审计',
+    aeoTab: 'AEO 性能预测',
     curriculumGuide: '🎓 GEO 实训教案 (Curriculum)',
     auditDashboard: '普林斯顿 GEO 算子合规审计看板 (100分制)',
     benchmarkTitle: 'Prompt Benchmark 压力测试题卡 (实测引证率)',
@@ -264,6 +265,7 @@ export const I18N = {
     // New 4-Tab Workbench & Auditor keys
     syndicationTab: 'Syndication & llms.txt',
     auditScoreTab: 'GEO Audit Score',
+    aeoTab: 'AEO Performance',
     curriculumGuide: '🎓 GEO Curriculum Guide',
     auditDashboard: 'Princeton GEO Compliance Audit Dashboard (100-pt scale)',
     benchmarkTitle: 'Prompt Benchmark Stress Test Prompts',
