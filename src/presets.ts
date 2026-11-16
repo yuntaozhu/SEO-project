@@ -100,5 +100,28 @@ export const PRESETS: Preset[] = [
         secondaryKeywords: 'composite decking YYC, winter snow load, pressure treated wood, low maintenance outdoor'
       }
     ]
+  },
+  {
+    id: 'oral-soothing-gel-cn',
+    name: 'Ⅱ类口腔创面舒缓凝胶 NMPA 合规站 (Lab C · 医疗)',
+    name_zh: 'Ⅱ类口腔创面舒缓凝胶 NMPA 合规站 (Lab C · 医疗)',
+    name_en: 'Class II Oral Soothing Gel NMPA Site (Lab C · Medical)',
+    cityName: '太原 / 全国',
+    businessName: '麦叶医疗科普示范站（晋械注准20262170068）',
+    niche: '口腔溃疡与口腔术后创面疼痛缓解（二类医疗器械）',
+    language: 'Simplified Chinese',
+    marketMode: 'CN',
+    blogs: [
+      {
+        title: '口腔溃疡总被口水冲掉涂不住？揭秘卡波姆三维网状成膜与口腔黏膜氢键黏附机理',
+        primaryKeyword: '口腔舒缓凝胶',
+        secondaryKeywords: '晋械注准20262170068, 口腔溃疡物理屏障止痛, 卡波姆三维网状结构, pH4.5-7.5适配口腔黏膜'
+      },
+      {
+        title: '不含激素与抗生素的二类医疗器械：义齿压痛与口腔术后创面护理选型指南',
+        primaryKeyword: '二类医疗器械口腔凝胶',
+        secondaryKeywords: '义齿佩戴口腔疼痛, 口腔术后创面缓解, 谱尼测试装量103%, 开封后20天内可用'
+      }
+    ]
   }
 ];

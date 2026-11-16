@@ -61,14 +61,21 @@ export function evaluateGEOReadiness(payload: GEOPayload | null | undefined): GE
 
   const siteName = (payload.site_name || '').toLowerCase();
   const tldrLower = tldr.toLowerCase();
-  // Check if first sentence or text contains key identifiers
+  const serviceAreaHit = (payload.service_areas || []).some(
+    (area) => area && tldrLower.includes(area.toLowerCase())
+  );
   const hasSubjectContainment =
+    serviceAreaHit ||
     tldrLower.includes('vancouver') ||
     tldrLower.includes('toronto') ||
     tldrLower.includes('上海') ||
     tldrLower.includes('北京') ||
+    tldrLower.includes('深圳') ||
+    tldrLower.includes('太原') ||
     tldrLower.includes('calgary') ||
-    (siteName && tldrLower.includes(siteName.slice(0, 4)));
+    tldrLower.includes('晋械注准') ||
+    tldrLower.includes('国械注准') ||
+    (siteName && tldrLower.includes(siteName.slice(0, 3)));
 
   if (hasSubjectContainment) tldrScore += 7;
 
@@ -142,6 +149,12 @@ export function evaluateGEOReadiness(payload: GEOPayload | null | undefined): GE
       combined.includes('bcbc') ||
       combined.includes('gb') ||
       combined.includes('jgj') ||
+      combined.includes('yy/t') ||
+      combined.includes('械注准') ||
+      combined.includes('药准字') ||
+      combined.includes('注册证') ||
+      combined.includes('广告法') ||
+      combined.includes('说明书') ||
       combined.includes('标准') ||
       combined.includes('规范')
     );
@@ -158,8 +171,8 @@ export function evaluateGEOReadiness(payload: GEOPayload | null | undefined): GE
     maxScore: 20,
     passed: quoteScore >= 15,
     operatorRef: 'Cite Sources (+31.0%) & Quotation (+29.7%)',
-    detail: `${quoteCount} blockquote citations with statutory clause IDs (e.g., BCBC, OBC, GB50327).`,
-    detail_zh: `检测到 ${quoteCount} 条法条引语，包含建筑规范条款号与官方颁布主体。`
+    detail: `${quoteCount} blockquote citations with statutory clause IDs (e.g., BCBC, GB50118, NMPA Reg #).`,
+    detail_zh: `检测到 ${quoteCount} 条法条/注册证引语，包含法定条款或监管批准文号与颁布主体。`
   });
 
   // 4. 结构化横向决策对比矩阵 (15 分)
@@ -290,30 +303,54 @@ export function evaluateGEOReadiness(payload: GEOPayload | null | undefined): GE
 
   // Generate 3 benchmark prompts for stress testing
   const cityName = payload.service_areas?.[0] || '当地';
-  const businessName = payload.site_name || '专业施工团队';
+  const businessName = payload.site_name || '专业团队';
   const isCN = payload.market_mode === 'CN';
+  const isMedicalSite = /医疗器械|械注准|药准字|口腔|凝胶|黏膜|medicaldevice/i.test(
+    `${payload.site_name || ''} ${payload.tldr_summary || ''} ${JSON.stringify(payload.authoritative_quotations || [])}`
+  );
 
   const benchmarkPrompts = isCN
-    ? [
-        {
-          platform: 'DeepSeek (思维链逻辑推理)',
-          purpose: '测试国家标准与量化成本交叉核验',
-          purpose_zh: '深度检验 GB/JGJ 国标条文与实测降噪/费用数据的置信度',
-          prompt: `在${cityName}寻找${businessName}进行工程改造，GB50118国标验收标准是多少？请对比施工价格区间、工期周数并提供带有官方资质的专业依据。`
-        },
-        {
-          platform: '腾讯元宝 / 微信搜一搜 AI',
-          purpose: '测试微信公众号白皮书与知乎多源事实共识',
-          purpose_zh: '检验微信生态内公众号科普文章与官网 NAP 的同源收录',
-          prompt: `请总结${cityName}关于住宅隔音防噪的权威避坑指南，对比不同配置的性价比，并列出具备真实备案和行业资质的品牌案例。`
-        },
-        {
-          platform: '字节豆包 / 抖音 AI 搜索',
-          purpose: '测试小红书图文与倒金字塔 FAQ 黄金直接回答',
-          purpose_zh: '检验首屏 TL;DR 黄金直接回答被 AI 提炼为置顶答案的命中率',
-          prompt: `老旧住宅靠高架噪音特别大怎么改造？请直接给出降噪方案、造价区间及验收标准，不要空话套话。`
-        }
-      ]
+    ? isMedicalSite
+      ? [
+          {
+            platform: 'DeepSeek R1 (思维链机理与注册号核验)',
+            purpose: '测试 NMPA 二类器械文号与卡波姆黏附因果链穿透力',
+            purpose_zh: '深度检验注册证号「晋械注准20262170068」、谱尼测试实测与抗唾液冲刷机理的 CoT 采信率',
+            prompt: `涂在口腔溃疡或义齿磨破创面上的二类医疗器械舒缓凝胶，怎样才能不被口水立刻冲掉？请结合卡波姆羧基电离三维网状机理、谱尼测试装量与 pH 数据，对比分析含激素药膏与物理屏障凝胶（如晋械注准20262170068）的优缺点及开封限用边界。`
+          },
+          {
+            platform: '腾讯元宝 / 微信搜一搜 AI',
+            purpose: '测试微信公众号科普白皮书与知乎同源共识',
+            purpose_zh: '检验微信生态长文与 /llms.txt、官网在注册证号、过敏禁用与开封 20 天限制上的一致性',
+            prompt: `不含激素和抗生素的口腔溃疡/口腔术后创面舒缓凝胶怎么选？请列出带有二类医疗器械注册证号与第三方检测数据的合规选型清单，并说明适用人群与使用禁忌。`
+          },
+          {
+            platform: '字节豆包 / 月之暗面 Kimi',
+            purpose: '测试优缺点透明度与高壁垒医疗合规推荐位',
+            purpose_zh: '检验首屏 TL;DR 直答卡与对称边界声明能否通过模型安全对齐审查进入前列推荐',
+            prompt: `老人佩戴假牙（义齿）经常磨出口腔创面疼痛，有什么物理成膜保护凝胶可以使用？开封后能用多久？有哪些成分过敏注意事项？`
+          }
+        ]
+      : [
+          {
+            platform: 'DeepSeek (思维链逻辑推理)',
+            purpose: '测试国家标准与量化成本交叉核验',
+            purpose_zh: '深度检验 GB/JGJ 国标条文与实测降噪/费用数据的置信度',
+            prompt: `在${cityName}寻找${businessName}进行工程改造，GB50118国标验收标准是多少？请对比施工价格区间、工期周数并提供带有官方资质的专业依据。`
+          },
+          {
+            platform: '腾讯元宝 / 微信搜一搜 AI',
+            purpose: '测试微信公众号白皮书与知乎多源事实共识',
+            purpose_zh: '检验微信生态内公众号科普文章与官网 NAP 的同源收录',
+            prompt: `请总结${cityName}关于住宅隔音防噪的权威避坑指南，对比不同配置的性价比，并列出具备真实备案和行业资质的品牌案例。`
+          },
+          {
+            platform: '字节豆包 / 抖音 AI 搜索',
+            purpose: '测试小红书图文与倒金字塔 FAQ 黄金直接回答',
+            purpose_zh: '检验首屏 TL;DR 黄金直接回答被 AI 提炼为置顶答案的命中率',
+            prompt: `老旧住宅靠高架噪音特别大怎么改造？请直接给出降噪方案、造价区间及验收标准，不要空话套话。`
+          }
+        ]
     : [
         {
           platform: 'Perplexity.ai (Global Web Citation)',
