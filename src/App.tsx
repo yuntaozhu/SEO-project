@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
@@ -40,7 +40,8 @@ import {
   Target,
   Zap,
   BarChart3,
-  TrendingUp
+  TrendingUp,
+  Flame
 } from 'lucide-react';
 import { SEOPayload, BlogInput, GEOPayload, UILanguage } from './types';
 import { PRESETS } from './presets';
@@ -48,6 +49,17 @@ import { useI18n } from './i18n';
 import { GEOCurriculumModal } from './components/GEOCurriculumModal';
 import { evaluateGEOReadiness } from './geoAuditor';
 import { AEOPerformanceTab } from './components/AEOPerformanceTab';
+import {
+  HeatmapControlBar,
+  HeatmapBlock,
+  HighlightedHeatmapText,
+  KeywordScopeFilter
+} from './components/SEOHeatmapOverlay';
+import {
+  TrackedKeyword,
+  extractTrackedKeywords,
+  computeOverallHeatmapSummary
+} from './utils/seoHeatmap';
 
 interface SiteItem {
   id: string;
@@ -218,6 +230,12 @@ export default function App() {
   // Interactive Live Preview active states
   const [activePreviewBlogIndex, setActivePreviewBlogIndex] = useState<number>(0);
   const [isPreviewBlogOpen, setIsPreviewBlogOpen] = useState<boolean>(false);
+
+  // SEO Heatmap Overlay states for Live Preview
+  const [isHeatmapEnabled, setIsHeatmapEnabled] = useState<boolean>(false);
+  const [heatmapScope, setHeatmapScope] = useState<KeywordScopeFilter>('all');
+  const [heatmapCustomKw, setHeatmapCustomKw] = useState<string>('');
+  const [heatmapHighlightSpans, setHeatmapHighlightSpans] = useState<boolean>(true);
 
   // UI Language & Curriculum Modal State
   const [uiLang, setUiLang] = useState<UILanguage>(() => {
@@ -815,43 +833,162 @@ export default function App() {
     }
   };
 
-  const parseMarkdownToReact = (md: string) => {
+  const parseMarkdownToReact = (
+    md: string,
+    heatmapOpts?: {
+      enabled: boolean;
+      highlightSpans: boolean;
+      keywords: TrackedKeyword[];
+    }
+  ) => {
     if (!md) return null;
+    const hmOn = Boolean(heatmapOpts?.enabled);
+    const hmSpans = Boolean(heatmapOpts?.enabled && heatmapOpts?.highlightSpans);
+    const hmKeywords = heatmapOpts?.keywords || [];
     const lines = md.split('\n');
+
     return lines.map((line, idx) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('###')) {
-        return <h3 key={idx} className="text-sm font-bold text-slate-800 mt-3 mb-1">{trimmed.replace(/^###\s*/, '')}</h3>;
+        const headingText = trimmed.replace(/^###\s*/, '');
+        const headingEl = (
+          <h3 className="text-sm font-bold text-slate-800 mt-3 mb-1">
+            <HighlightedHeatmapText text={headingText} enabled={hmSpans} keywords={hmKeywords} />
+          </h3>
+        );
+        return hmOn ? (
+          <HeatmapBlock
+            key={idx}
+            enabled={true}
+            compact={true}
+            text={headingText}
+            blockName={`H3 #${idx + 1}`}
+            keywords={hmKeywords}
+            uiLang={uiLang}
+            className="my-1.5"
+          >
+            {headingEl}
+          </HeatmapBlock>
+        ) : (
+          <React.Fragment key={idx}>{headingEl}</React.Fragment>
+        );
       }
       if (trimmed.startsWith('##')) {
-        return <h2 key={idx} className="text-base font-bold text-slate-800 mt-4 mb-2 border-b pb-1">{trimmed.replace(/^##\s*/, '')}</h2>;
+        const headingText = trimmed.replace(/^##\s*/, '');
+        const headingEl = (
+          <h2 className="text-base font-bold text-slate-800 mt-4 mb-2 border-b pb-1">
+            <HighlightedHeatmapText text={headingText} enabled={hmSpans} keywords={hmKeywords} />
+          </h2>
+        );
+        return hmOn ? (
+          <HeatmapBlock
+            key={idx}
+            enabled={true}
+            compact={true}
+            text={headingText}
+            blockName={`H2 #${idx + 1}`}
+            keywords={hmKeywords}
+            uiLang={uiLang}
+            className="my-1.5"
+          >
+            {headingEl}
+          </HeatmapBlock>
+        ) : (
+          <React.Fragment key={idx}>{headingEl}</React.Fragment>
+        );
       }
       if (trimmed.startsWith('-') || trimmed.startsWith('*')) {
-        return <li key={idx} className="ml-4 list-disc text-slate-600 my-0.5 text-xs">{trimmed.replace(/^[-*]\s*/, '')}</li>;
+        const listText = trimmed.replace(/^[-*]\s*/, '');
+        const liEl = (
+          <li className="ml-4 list-disc text-slate-600 my-0.5 text-xs">
+            <HighlightedHeatmapText text={listText} enabled={hmSpans} keywords={hmKeywords} />
+          </li>
+        );
+        return hmOn ? (
+          <HeatmapBlock
+            key={idx}
+            enabled={true}
+            compact={true}
+            text={listText}
+            blockName={`List #${idx + 1}`}
+            keywords={hmKeywords}
+            uiLang={uiLang}
+            className="my-1"
+          >
+            {liEl}
+          </HeatmapBlock>
+        ) : (
+          <React.Fragment key={idx}>{liEl}</React.Fragment>
+        );
       }
       if (trimmed === '') {
         return <div key={idx} className="h-1.5" />;
       }
 
       const parts = line.split('**');
-      return (
-        <p key={idx} className="text-slate-600 text-xs leading-relaxed my-1.5">
+      const paraEl = (
+        <p className="text-slate-600 text-xs leading-relaxed my-1.5">
           {parts.map((part, pIdx) => {
             if (pIdx % 2 === 1) {
               return (
                 <strong key={pIdx} className="text-indigo-600 font-semibold bg-indigo-50 px-1 py-0.5 rounded border border-indigo-100/30">
-                  {part}
+                  <HighlightedHeatmapText text={part} enabled={hmSpans} keywords={hmKeywords} />
                 </strong>
               );
             }
-            return part;
+            return (
+              <React.Fragment key={pIdx}>
+                <HighlightedHeatmapText text={part} enabled={hmSpans} keywords={hmKeywords} />
+              </React.Fragment>
+            );
           })}
         </p>
+      );
+
+      return hmOn ? (
+        <HeatmapBlock
+          key={idx}
+          enabled={true}
+          compact={true}
+          text={line.replace(/\*\*/g, '')}
+          blockName={uiLang === 'zh' ? `段落 #${idx + 1}` : `Para #${idx + 1}`}
+          keywords={hmKeywords}
+          uiLang={uiLang}
+          className="my-1.5"
+        >
+          {paraEl}
+        </HeatmapBlock>
+      ) : (
+        <React.Fragment key={idx}>{paraEl}</React.Fragment>
       );
     });
   };
 
   const currentPayload = sites.find(s => s.id === selectedSiteId)?.payload || null;
+
+  const allTrackedKeywords = useMemo(
+    () => extractTrackedKeywords(currentPayload),
+    [currentPayload]
+  );
+
+  const activeHeatmapKeywords = useMemo(() => {
+    if (heatmapCustomKw.trim().length > 0) {
+      return extractTrackedKeywords(currentPayload, heatmapCustomKw);
+    }
+    if (heatmapScope === 'primary') {
+      return allTrackedKeywords.filter((k) => k.kind === 'primary');
+    }
+    if (heatmapScope !== 'all') {
+      const found = allTrackedKeywords.filter((k) => k.term === heatmapScope);
+      if (found.length > 0) return found;
+    }
+    return allTrackedKeywords;
+  }, [currentPayload, allTrackedKeywords, heatmapScope, heatmapCustomKw]);
+
+  const heatmapSummary = useMemo(
+    () => computeOverallHeatmapSummary(currentPayload, activeHeatmapKeywords),
+    [currentPayload, activeHeatmapKeywords]
+  );
 
   const filteredSites = sites.filter(s => 
     s.site_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -2140,7 +2277,7 @@ export default function App() {
         <section className="w-full lg:w-[680px] border-l border-slate-800 bg-slate-950 flex flex-col shrink-0 overflow-hidden">
           
           {/* Section Toolbar */}
-          <div className="p-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0 gap-3">
+          <div className="p-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between shrink-0 gap-2">
             <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-850 gap-0.5 overflow-x-auto scrollbar-none">
               <button
                 onClick={() => setRightViewTab('preview')}
@@ -2227,27 +2364,43 @@ export default function App() {
               </div>
             )}
 
-            {/* Device Mode Switcher */}
+            {/* Device Mode & SEO Heatmap Switcher */}
             {rightViewTab === 'preview' && (
-              <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-850">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => setDeviceMode('desktop')}
-                  className={`p-1.5 rounded-lg transition cursor-pointer ${
-                    deviceMode === 'desktop' ? 'bg-slate-850 text-indigo-400 shadow' : 'text-slate-500 hover:text-slate-300'
+                  type="button"
+                  onClick={() => setIsHeatmapEnabled((prev) => !prev)}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border transition cursor-pointer ${
+                    isHeatmapEnabled
+                      ? 'bg-gradient-to-r from-amber-600/90 to-rose-600/90 border-rose-400/60 text-white shadow-lg shadow-rose-950/40'
+                      : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
                   }`}
-                  title={t.desktopView}
+                  title={uiLang === 'zh' ? '切换关键词密度热力图叠加层' : 'Toggle Keyword Density Heatmap Overlay'}
                 >
-                  <Monitor className="w-4 h-4" />
+                  <Flame className={`w-3.5 h-3.5 ${isHeatmapEnabled ? 'text-amber-200' : 'text-amber-400'}`} />
+                  <span>{t.seoHeatmapToggle}</span>
                 </button>
-                <button
-                  onClick={() => setDeviceMode('mobile')}
-                  className={`p-1.5 rounded-lg transition cursor-pointer ${
-                    deviceMode === 'mobile' ? 'bg-slate-850 text-indigo-400 shadow' : 'text-slate-500 hover:text-slate-300'
-                  }`}
-                  title={t.mobileView}
-                >
-                  <Smartphone className="w-4 h-4" />
-                </button>
+
+                <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-850">
+                  <button
+                    onClick={() => setDeviceMode('desktop')}
+                    className={`p-1.5 rounded-lg transition cursor-pointer ${
+                      deviceMode === 'desktop' ? 'bg-slate-850 text-indigo-400 shadow' : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                    title={t.desktopView}
+                  >
+                    <Monitor className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setDeviceMode('mobile')}
+                    className={`p-1.5 rounded-lg transition cursor-pointer ${
+                      deviceMode === 'mobile' ? 'bg-slate-850 text-indigo-400 shadow' : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                    title={t.mobileView}
+                  >
+                    <Smartphone className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -2626,7 +2779,21 @@ export default function App() {
                 )}
 
                 {rightViewTab === 'preview' && (
-                  <div className="flex-1 overflow-y-auto flex items-start justify-center p-4 scrollbar-thin">
+                  <div className="flex-1 flex flex-col overflow-hidden">
+                    {isHeatmapEnabled && (
+                      <HeatmapControlBar
+                        uiLang={uiLang}
+                        summary={heatmapSummary}
+                        allKeywords={allTrackedKeywords}
+                        selectedScope={heatmapScope}
+                        onSelectScope={setHeatmapScope}
+                        customKeyword={heatmapCustomKw}
+                        onCustomKeywordChange={setHeatmapCustomKw}
+                        highlightSpans={heatmapHighlightSpans}
+                        onToggleHighlightSpans={() => setHeatmapHighlightSpans((prev) => !prev)}
+                      />
+                    )}
+                    <div className="flex-1 overflow-y-auto flex items-start justify-center p-4 scrollbar-thin">
                     <div
                       className={`transition-all duration-300 w-full ${
                         deviceMode === 'mobile'
@@ -2653,32 +2820,62 @@ export default function App() {
                         </header>
 
                         {/* Hero */}
-                        <section className="px-5 py-6 bg-gradient-to-b from-indigo-50/70 to-white border-b border-slate-100 text-center">
-                          {currentPayload.entity_verification && (
-                            <span className="px-2.5 py-0.5 bg-emerald-50 text-[9px] font-bold uppercase text-emerald-700 rounded-full tracking-wider border border-emerald-200 inline-flex items-center gap-1 mb-2">
-                              <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                              {currentPayload.entity_verification.identifier_label}: {currentPayload.entity_verification.identifier_code}
-                            </span>
-                          )}
-                          <h1 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 leading-snug tracking-tight">
-                            {currentPayload.meta_title}
-                          </h1>
-                          <p className="text-[11px] text-slate-600 mt-2 leading-relaxed max-w-md mx-auto">
-                            {currentPayload.meta_description}
-                          </p>
-                        </section>
+                        <HeatmapBlock
+                          enabled={isHeatmapEnabled}
+                          text={`${currentPayload.meta_title} ${currentPayload.meta_description}`}
+                          blockName={uiLang === 'zh' ? 'Hero 主标题与描述' : 'Hero Title & Meta'}
+                          keywords={activeHeatmapKeywords}
+                          uiLang={uiLang}
+                          className={isHeatmapEnabled ? 'm-2' : ''}
+                        >
+                          <section className="px-5 py-6 bg-gradient-to-b from-indigo-50/70 to-white border-b border-slate-100 text-center rounded-lg">
+                            {currentPayload.entity_verification && (
+                              <span className="px-2.5 py-0.5 bg-emerald-50 text-[9px] font-bold uppercase text-emerald-700 rounded-full tracking-wider border border-emerald-200 inline-flex items-center gap-1 mb-2">
+                                <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                                {currentPayload.entity_verification.identifier_label}: {currentPayload.entity_verification.identifier_code}
+                              </span>
+                            )}
+                            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 leading-snug tracking-tight">
+                              <HighlightedHeatmapText
+                                text={currentPayload.meta_title}
+                                enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                keywords={activeHeatmapKeywords}
+                              />
+                            </h1>
+                            <p className="text-[11px] text-slate-600 mt-2 leading-relaxed max-w-md mx-auto">
+                              <HighlightedHeatmapText
+                                text={currentPayload.meta_description}
+                                enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                keywords={activeHeatmapKeywords}
+                              />
+                            </p>
+                          </section>
+                        </HeatmapBlock>
 
                         {/* TL;DR Quick Answer Card */}
                         {currentPayload.tldr_summary && (
-                          <section className="p-4 bg-slate-900 text-white">
-                            <div className="flex items-center gap-1.5 mb-1 text-amber-300 text-[10px] font-bold">
-                              <Sparkles className="w-3.5 h-3.5" />
-                              <span>{t.aiQuickAnswer}</span>
-                            </div>
-                            <p className="text-[11px] text-slate-200 leading-relaxed">
-                              {currentPayload.tldr_summary}
-                            </p>
-                          </section>
+                          <HeatmapBlock
+                            enabled={isHeatmapEnabled}
+                            text={currentPayload.tldr_summary}
+                            blockName={uiLang === 'zh' ? '首屏 TL;DR 直答块' : 'TL;DR Quick Answer'}
+                            keywords={activeHeatmapKeywords}
+                            uiLang={uiLang}
+                            className={isHeatmapEnabled ? 'm-2' : ''}
+                          >
+                            <section className="p-4 bg-slate-900 text-white rounded-lg">
+                              <div className="flex items-center gap-1.5 mb-1 text-amber-300 text-[10px] font-bold">
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>{t.aiQuickAnswer}</span>
+                              </div>
+                              <p className="text-[11px] text-slate-200 leading-relaxed">
+                                <HighlightedHeatmapText
+                                  text={currentPayload.tldr_summary}
+                                  enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                  keywords={activeHeatmapKeywords}
+                                />
+                              </p>
+                            </section>
+                          </HeatmapBlock>
                         )}
 
                         {/* Key Statistics Grid */}
@@ -2690,11 +2887,35 @@ export default function App() {
                             </h2>
                             <div className="grid grid-cols-2 gap-2">
                               {currentPayload.key_statistics.map((s, idx) => (
-                                <div key={idx} className="p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
-                                  <div className="text-[10px] text-slate-500 line-clamp-1">{s.metric}</div>
-                                  <div className="text-sm font-bold text-slate-900 mt-0.5">{s.value}</div>
-                                  <div className="text-[8px] text-indigo-600 font-mono mt-0.5 line-clamp-1">{s.source_anchor}</div>
-                                </div>
+                                <HeatmapBlock
+                                  key={idx}
+                                  enabled={isHeatmapEnabled}
+                                  compact={true}
+                                  text={`${s.metric} ${s.value} ${s.source_anchor}`}
+                                  blockName={uiLang === 'zh' ? `实测指标 #${idx + 1}` : `Metric #${idx + 1}`}
+                                  keywords={activeHeatmapKeywords}
+                                  uiLang={uiLang}
+                                >
+                                  <div className="p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
+                                    <div className="text-[10px] text-slate-500 line-clamp-1">
+                                      <HighlightedHeatmapText
+                                        text={s.metric}
+                                        enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                        keywords={activeHeatmapKeywords}
+                                      />
+                                    </div>
+                                    <div className="text-sm font-bold text-slate-900 mt-0.5">
+                                      <HighlightedHeatmapText
+                                        text={s.value}
+                                        enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                        keywords={activeHeatmapKeywords}
+                                      />
+                                    </div>
+                                    <div className="text-[8px] text-indigo-600 font-mono mt-0.5 line-clamp-1">
+                                      {s.source_anchor}
+                                    </div>
+                                  </div>
+                                </HeatmapBlock>
                               ))}
                             </div>
                           </section>
@@ -2702,32 +2923,56 @@ export default function App() {
 
                         {/* Comparison Matrix */}
                         {currentPayload.comparison_table && (
-                          <section className="p-4 bg-slate-50 border-b border-slate-100">
-                            <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mb-2">
-                              <FileText className="w-3 h-3 text-indigo-500" />
-                              {t.comparisonMatrix}
-                            </h2>
-                            <div className="overflow-x-auto bg-white rounded-lg border border-slate-200">
-                              <table className="w-full text-left text-[9px]">
-                                <thead>
-                                  <tr className="bg-slate-100 border-b border-slate-200">
-                                    {currentPayload.comparison_table.headers.map((h, idx) => (
-                                      <th key={idx} className="p-1.5 font-bold text-slate-700">{h}</th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                  {currentPayload.comparison_table.rows.map((r, rIdx) => (
-                                    <tr key={rIdx}>
-                                      {r.map((c, cIdx) => (
-                                        <td key={cIdx} className="p-1.5 text-slate-600">{c}</td>
+                          <HeatmapBlock
+                            enabled={isHeatmapEnabled}
+                            text={[
+                              ...(currentPayload.comparison_table.headers || []),
+                              ...(currentPayload.comparison_table.rows || []).flat()
+                            ].join(' ')}
+                            blockName={uiLang === 'zh' ? '横向决策对比表' : 'Comparison Matrix'}
+                            keywords={activeHeatmapKeywords}
+                            uiLang={uiLang}
+                            className={isHeatmapEnabled ? 'm-2' : ''}
+                          >
+                            <section className="p-4 bg-slate-50 border-b border-slate-100 rounded-lg">
+                              <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mb-2">
+                                <FileText className="w-3 h-3 text-indigo-500" />
+                                {t.comparisonMatrix}
+                              </h2>
+                              <div className="overflow-x-auto bg-white rounded-lg border border-slate-200">
+                                <table className="w-full text-left text-[9px]">
+                                  <thead>
+                                    <tr className="bg-slate-100 border-b border-slate-200">
+                                      {currentPayload.comparison_table.headers.map((h, idx) => (
+                                        <th key={idx} className="p-1.5 font-bold text-slate-700">
+                                          <HighlightedHeatmapText
+                                            text={h}
+                                            enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                            keywords={activeHeatmapKeywords}
+                                          />
+                                        </th>
                                       ))}
                                     </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </section>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {currentPayload.comparison_table.rows.map((r, rIdx) => (
+                                      <tr key={rIdx}>
+                                        {r.map((c, cIdx) => (
+                                          <td key={cIdx} className="p-1.5 text-slate-600">
+                                            <HighlightedHeatmapText
+                                              text={c}
+                                              enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                              keywords={activeHeatmapKeywords}
+                                            />
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </section>
+                          </HeatmapBlock>
                         )}
 
                         {/* Articles */}
@@ -2737,24 +2982,102 @@ export default function App() {
                             {t.articlesTitle}
                           </h2>
                           <div className="space-y-2">
-                            {currentPayload.articles.map((art, idx) => (
-                              <div
-                                key={idx}
-                                onClick={() => {
-                                  setActivePreviewBlogIndex(idx);
-                                  setIsPreviewBlogOpen(true);
-                                }}
-                                className="p-3 bg-slate-50 border border-slate-100 rounded-xl hover:border-indigo-100 cursor-pointer"
-                              >
-                                <span className="text-[9px] font-bold text-indigo-600 font-mono">{t.geoArticleGuide}</span>
-                                <h3 className="text-xs font-bold text-slate-900 mt-1">{art.title}</h3>
-                                <p className="text-[10px] text-slate-500 line-clamp-2 mt-1">
-                                  {art.content.replace(/[#*]/g, '').slice(0, 100)}...
-                                </p>
-                              </div>
-                            ))}
+                            {currentPayload.articles.map((art, idx) => {
+                              const cleanExcerpt = art.content.replace(/[#*]/g, '');
+                              return (
+                                <HeatmapBlock
+                                  key={idx}
+                                  enabled={isHeatmapEnabled}
+                                  compact={true}
+                                  text={`${art.title} ${cleanExcerpt}`}
+                                  blockName={uiLang === 'zh' ? `深度专栏 #${idx + 1}` : `Article #${idx + 1}`}
+                                  keywords={activeHeatmapKeywords}
+                                  uiLang={uiLang}
+                                >
+                                  <div
+                                    onClick={() => {
+                                      setActivePreviewBlogIndex(idx);
+                                      setIsPreviewBlogOpen(true);
+                                    }}
+                                    className="p-3 bg-slate-50 border border-slate-100 rounded-xl hover:border-indigo-100 cursor-pointer"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[9px] font-bold text-indigo-600 font-mono">{t.geoArticleGuide}</span>
+                                      <span className="text-[9px] text-slate-400 font-mono">
+                                        {isHeatmapEnabled
+                                          ? (uiLang === 'zh' ? '点击查看逐段热力 →' : 'Click for paragraph heat →')
+                                          : ''}
+                                      </span>
+                                    </div>
+                                    <h3 className="text-xs font-bold text-slate-900 mt-1">
+                                      <HighlightedHeatmapText
+                                        text={art.title}
+                                        enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                        keywords={activeHeatmapKeywords}
+                                      />
+                                    </h3>
+                                    <p className="text-[10px] text-slate-500 line-clamp-2 mt-1">
+                                      <HighlightedHeatmapText
+                                        text={`${cleanExcerpt.slice(0, 120)}...`}
+                                        enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                        keywords={activeHeatmapKeywords}
+                                      />
+                                    </p>
+                                  </div>
+                                </HeatmapBlock>
+                              );
+                            })}
                           </div>
                         </section>
+
+                        {/* FAQ Section */}
+                        {currentPayload.faq && currentPayload.faq.length > 0 && (
+                          <section className="p-4 bg-slate-50 border-b border-slate-100 space-y-2">
+                            <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+                              <MessageSquare className="w-3 h-3 text-indigo-500" />
+                              {t.faqTitle}
+                            </h2>
+                            <div className="space-y-2">
+                              {currentPayload.faq.map((item, idx) => (
+                                <HeatmapBlock
+                                  key={idx}
+                                  enabled={isHeatmapEnabled}
+                                  compact={true}
+                                  text={`${item.question} ${item.direct_answer} ${item.detailed_answer}`}
+                                  blockName={`FAQ #${idx + 1}`}
+                                  keywords={activeHeatmapKeywords}
+                                  uiLang={uiLang}
+                                >
+                                  <div className="p-3 bg-white border border-slate-200/80 rounded-xl space-y-1">
+                                    <div className="text-[11px] font-bold text-slate-900">
+                                      <HighlightedHeatmapText
+                                        text={item.question}
+                                        enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                        keywords={activeHeatmapKeywords}
+                                      />
+                                    </div>
+                                    <p className="text-[10px] text-indigo-700 font-medium leading-relaxed">
+                                      <HighlightedHeatmapText
+                                        text={item.direct_answer}
+                                        enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                        keywords={activeHeatmapKeywords}
+                                      />
+                                    </p>
+                                    {item.detailed_answer && (
+                                      <p className="text-[10px] text-slate-500 leading-relaxed">
+                                        <HighlightedHeatmapText
+                                          text={item.detailed_answer}
+                                          enabled={isHeatmapEnabled && heatmapHighlightSpans}
+                                          keywords={activeHeatmapKeywords}
+                                        />
+                                      </p>
+                                    )}
+                                  </div>
+                                </HeatmapBlock>
+                              ))}
+                            </div>
+                          </section>
+                        )}
 
                         {/* Footer */}
                         <footer className="p-4 bg-slate-900 text-slate-300 mt-auto text-[10px] space-y-2">
@@ -2778,25 +3101,37 @@ export default function App() {
                                 exit={{ y: 100 }}
                                 className="w-full max-h-[85%] bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden text-slate-850"
                               >
-                                <div className="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
-                                  <h4 className="text-xs font-extrabold text-slate-950 leading-tight">
-                                    {currentPayload.articles[activePreviewBlogIndex].title}
-                                  </h4>
+                                <div className="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0 gap-2">
+                                  <div className="min-w-0">
+                                    <h4 className="text-xs font-extrabold text-slate-950 leading-tight truncate">
+                                      {currentPayload.articles[activePreviewBlogIndex].title}
+                                    </h4>
+                                    {isHeatmapEnabled && (
+                                      <span className="text-[9px] font-mono text-amber-700 font-semibold">
+                                        {uiLang === 'zh' ? '🔥 逐段关键词堆砌热力检测已开启' : '🔥 Paragraph-level keyword stuffing heatmap active'}
+                                      </span>
+                                    )}
+                                  </div>
                                   <button
                                     onClick={() => setIsPreviewBlogOpen(false)}
-                                    className="p-1 text-slate-400 hover:text-slate-700"
+                                    className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
                                   >
                                     <X className="w-4 h-4" />
                                   </button>
                                 </div>
                                 <div className="p-4 overflow-y-auto scrollbar-thin space-y-2 text-xs">
-                                  {parseMarkdownToReact(currentPayload.articles[activePreviewBlogIndex].content)}
+                                  {parseMarkdownToReact(currentPayload.articles[activePreviewBlogIndex].content, {
+                                    enabled: isHeatmapEnabled,
+                                    highlightSpans: heatmapHighlightSpans,
+                                    keywords: activeHeatmapKeywords
+                                  })}
                                 </div>
                               </motion.div>
                             </motion.div>
                           )}
                         </AnimatePresence>
                       </div>
+                    </div>
                     </div>
                   </div>
                 )}
@@ -2923,11 +3258,23 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* GEOCurriculumModal: 5-Module Strategy & Curriculum Reader */}
+      {/* GEOCurriculumModal: 8-Module Interactive Strategy & Curriculum Reader */}
       <GEOCurriculumModal
         isOpen={isCurriculumModalOpen}
         onClose={() => setIsCurriculumModalOpen(false)}
         uiLang={uiLang}
+        onLaunchLab={(siteId, tab, enableHeatmap) => {
+          setSelectedSiteId(siteId);
+          setRightViewTab(tab);
+          setIsHeatmapEnabled(Boolean(enableHeatmap));
+          setIsCurriculumModalOpen(false);
+          showToast(
+            uiLang === 'zh'
+              ? `已载入示范站「${siteId}」并切换至${enableHeatmap ? '关键词热力图预览' : tab.toUpperCase() + ' 工作台'}`
+              : `Loaded "${siteId}" in ${enableHeatmap ? 'SEO Heatmap Preview' : tab.toUpperCase()}`,
+            'success'
+          );
+        }}
       />
 
     </div>

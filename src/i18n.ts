@@ -70,6 +70,7 @@ export const I18N = {
     deployVercel: '部署至 Vercel (提交至 GitHub)',
     jsonValid: 'JSON 格式正确',
     jsonInvalid: 'JSON 格式错误',
+    seoHeatmapToggle: '关键词热力图',
 
     // Vercel Notice
     vercelSubdomainNotice: 'Vercel 部署提示：Vercel 免费域名请通过 "?site=[子域名]" 访问；自定义域名可配置通配符子域名 (*.yourdomain.com)。',
@@ -206,6 +207,7 @@ export const I18N = {
     deployVercel: 'Deploy to Vercel (Commit to GitHub)',
     jsonValid: 'JSON Valid',
     jsonInvalid: 'Invalid JSON',
+    seoHeatmapToggle: 'SEO Heatmap',
 
     // Vercel Notice
     vercelSubdomainNotice: 'Vercel Deployment Notice: Free Vercel domains use "?site=[subdomain]" routing. Custom domains support wildcard subdomains (*.yourdomain.com).',

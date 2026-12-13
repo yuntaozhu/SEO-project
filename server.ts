@@ -1,15 +1,10 @@
 import express from "express";
 import path from "path";
-import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 import fs from "fs";
 import { GoogleGenAI, Type } from "@google/genai";
-import { createServer as createViteServer } from "vite";
 
 dotenv.config();
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // Pre-verify that the API key exists. If not, do not crash on startup, but log it and throw dynamic errors.
 function getAiClient(customKey?: string): GoogleGenAI {
@@ -29,7 +24,7 @@ function getAiClient(customKey?: string): GoogleGenAI {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: "15mb" }));
 
@@ -57,7 +52,9 @@ async function startServer() {
   // Machine-readable llms.txt route for AI search engines & agents
   app.get("/llms.txt", async (req, res) => {
     try {
-      const llmsPath = path.join(process.cwd(), "public", "llms.txt");
+      const publicLlmsPath = path.join(process.cwd(), "public", "llms.txt");
+      const distLlmsPath = path.join(process.cwd(), "dist", "llms.txt");
+      const llmsPath = fs.existsSync(publicLlmsPath) ? publicLlmsPath : distLlmsPath;
       if (fs.existsSync(llmsPath)) {
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         return res.sendFile(llmsPath);
@@ -418,6 +415,7 @@ ${blogsPromptList || "Generate 1 highly authoritative, data-dense article."}`;
 
   // Serve static files and integrate Vite in development
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -432,7 +430,7 @@ ${blogsPromptList || "Generate 1 highly authoritative, data-dense article."}`;
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

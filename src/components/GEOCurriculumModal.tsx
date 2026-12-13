@@ -13,65 +13,133 @@ import {
   Compass,
   ChevronLeft,
   ChevronRight,
-  Minimize2
+  Minimize2,
+  Flame,
+  Play,
+  Search,
+  Award,
+  RotateCcw
 } from 'lucide-react';
 import { UILanguage } from '../types';
 import { CurriculumModules } from './curriculum/CurriculumModules';
+import { ModuleId } from './curriculum/ModuleQuizCard';
 
 interface GEOCurriculumModalProps {
   isOpen: boolean;
   onClose: () => void;
   uiLang: UILanguage;
+  onLaunchLab?: (
+    siteId: string,
+    tab: 'preview' | 'audit' | 'aeo' | 'syndication' | 'json',
+    enableHeatmap?: boolean
+  ) => void;
 }
 
-type ModalTab = 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8' | 'labs' | 'checklist';
+type ModalTab = ModuleId | 'labs' | 'checklist';
+
+const loadSavedRecord = <T extends Record<string, boolean>>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      return { ...fallback, ...JSON.parse(raw) };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+};
 
 export const GEOCurriculumModal: React.FC<GEOCurriculumModalProps> = ({
   isOpen,
   onClose,
-  uiLang
+  uiLang,
+  onLaunchLab
 }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>('m1');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [syllabusQuery, setSyllabusQuery] = useState<string>('');
+  const [showReportDrawer, setShowReportDrawer] = useState<boolean>(false);
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
-  const [labAChecks, setLabAChecks] = useState<{ [key: string]: boolean }>({
-    la1: true,
-    la2: true,
-    la3: false,
-    la4: false,
-    la5: false
-  });
+  const [moduleQuizPassed, setModuleQuizPassed] = useState<Record<ModuleId, boolean>>(() =>
+    loadSavedRecord<Record<ModuleId, boolean>>('geo_curriculum_quizzes_v1', {
+      m1: false,
+      m2: false,
+      m3: false,
+      m4: false,
+      m5: false,
+      m6: false,
+      m7: false,
+      m8: false
+    })
+  );
 
-  const [labBChecks, setLabBChecks] = useState<{ [key: string]: boolean }>({
-    lb1: true,
-    lb2: false,
-    lb3: false,
-    lb4: false,
-    lb5: false
-  });
+  const [labAChecks, setLabAChecks] = useState<{ [key: string]: boolean }>(() =>
+    loadSavedRecord('geo_curriculum_laba_v1', {
+      la1: true,
+      la2: true,
+      la3: false,
+      la4: false,
+      la5: false
+    })
+  );
 
-  const [labCChecks, setLabCChecks] = useState<{ [key: string]: boolean }>({
-    lc1: true,
-    lc2: false,
-    lc3: false,
-    lc4: false,
-    lc5: false
-  });
+  const [labBChecks, setLabBChecks] = useState<{ [key: string]: boolean }>(() =>
+    loadSavedRecord('geo_curriculum_labb_v1', {
+      lb1: true,
+      lb2: false,
+      lb3: false,
+      lb4: false,
+      lb5: false
+    })
+  );
 
-  const [deliveryChecks, setDeliveryChecks] = useState<{ [key: string]: boolean }>({
-    d1: true,
-    d2: true,
-    d3: true,
-    d4: true,
-    d5: false,
-    d6: true,
-    d7: true,
-    d8: true,
-    d9: false,
-    d10: true,
-    d11: false,
-    d12: true
-  });
+  const [labCChecks, setLabCChecks] = useState<{ [key: string]: boolean }>(() =>
+    loadSavedRecord('geo_curriculum_labc_v1', {
+      lc1: true,
+      lc2: false,
+      lc3: false,
+      lc4: false,
+      lc5: false
+    })
+  );
+
+  const [deliveryChecks, setDeliveryChecks] = useState<{ [key: string]: boolean }>(() =>
+    loadSavedRecord('geo_curriculum_chk_v1', {
+      d1: true,
+      d2: true,
+      d3: true,
+      d4: true,
+      d5: false,
+      d6: true,
+      d7: true,
+      d8: true,
+      d9: false,
+      d10: true,
+      d11: false,
+      d12: true
+    })
+  );
+
+  useEffect(() => {
+    localStorage.setItem('geo_curriculum_quizzes_v1', JSON.stringify(moduleQuizPassed));
+  }, [moduleQuizPassed]);
+
+  useEffect(() => {
+    localStorage.setItem('geo_curriculum_laba_v1', JSON.stringify(labAChecks));
+  }, [labAChecks]);
+
+  useEffect(() => {
+    localStorage.setItem('geo_curriculum_labb_v1', JSON.stringify(labBChecks));
+  }, [labBChecks]);
+
+  useEffect(() => {
+    localStorage.setItem('geo_curriculum_labc_v1', JSON.stringify(labCChecks));
+  }, [labCChecks]);
+
+  useEffect(() => {
+    localStorage.setItem('geo_curriculum_chk_v1', JSON.stringify(deliveryChecks));
+  }, [deliveryChecks]);
 
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -110,27 +178,107 @@ export const GEOCurriculumModal: React.FC<GEOCurriculumModalProps> = ({
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
+  const handlePassQuiz = (moduleId: ModuleId) => {
+    setModuleQuizPassed((prev) => ({ ...prev, [moduleId]: true }));
+  };
+
+  const completedQuizCount = Object.values(moduleQuizPassed).filter(Boolean).length;
   const completedDeliveryCount = Object.values(deliveryChecks).filter(Boolean).length;
   const labACompletedCount = Object.values(labAChecks).filter(Boolean).length;
   const labBCompletedCount = Object.values(labBChecks).filter(Boolean).length;
   const labCCompletedCount = Object.values(labCChecks).filter(Boolean).length;
+  const overallMasteryPct = Math.round(
+    ((completedQuizCount + labACompletedCount + labBCompletedCount + labCCompletedCount + completedDeliveryCount) /
+      (8 + 15 + 12)) *
+      100
+  );
 
-  const tabs: { id: ModalTab; code: string; label: string; sub: string }[] = [
-    { id: 'm1', code: '01', label: isZh ? '范式大迁徙' : 'Paradigm Shift', sub: isZh ? 'SEO vs AEO vs GEO · 零点击基准' : 'Zero-Click & Agentic 5-Step' },
-    { id: 'm2', code: '02', label: isZh ? '意图与理由战' : 'Shortlist Battle', sub: isZh ? '14购物意图 · 25题 Prompt Bank' : '14 Intents & Justification' },
-    { id: 'm3', code: '03', label: isZh ? '引擎与信源池' : 'Engine Profiles', sub: isZh ? 'Earned 93.5% · 8大引擎画像' : 'Global 4 + China 6 Engines' },
-    { id: 'm4', code: '04', label: isZh ? '9算子与7改写' : '9 Operators', sub: isZh ? '512切块自包含 · 对抗压测词库' : 'Chunking & Paraphrases' },
-    { id: 'm5', code: '05', label: isZh ? 'SSR 与 Schema' : 'SSR & Schema', sub: isZh ? '三层 SSOT · JSON-LD · /llms.txt' : 'Three-Tier & Crawler Spec' },
-    { id: 'm6', code: '06', label: isZh ? '本地与医疗NMPA' : 'Local & Medical', sub: isZh ? '破62.2%偏置 · 晋械注准20262170068' : 'Big Brand Bias & NMPA Case' },
-    { id: 'm7', code: '07', label: isZh ? '跨语与 1+N 锁死' : 'Global & 1+N', sub: isZh ? '围墙花园穿透 · 同源不重复 SOP' : 'Cross-Lang & China Playbook' },
-    { id: 'm8', code: '08', label: isZh ? 'GEO OS 与波动率' : 'GEO OS & σ', sub: isZh ? '五支柱 · 8公式 · RACI 治理' : '5 Pillars & 8 Metrics' },
-    { id: 'labs', code: 'LAB', label: isZh ? '实训 Lab A/B/C & 评分' : 'Labs A/B/C & Rubric', sub: isZh ? '100分 Rubric · SSR curl 验真' : 'Hands-on Checklists & curl' },
-    { id: 'checklist', code: 'CHK', label: isZh ? `12 维交付清单 (${completedDeliveryCount}/12)` : `12-D Audit (${completedDeliveryCount}/12)`, sub: isZh ? '上线前全维度合规自检' : 'Production Readiness' }
+  const tabs: { id: ModalTab; code: string; label: string; sub: string; keywords: string }[] = [
+    { id: 'm1', code: '01', label: isZh ? '范式大迁徙' : 'Paradigm Shift', sub: isZh ? 'SEO vs AEO vs GEO · 零点击基准' : 'Zero-Click & Agentic 5-Step', keywords: 'seo aeo geo 零点击 zero-click agentic deepseek 豆包' },
+    { id: 'm2', code: '02', label: isZh ? '意图与理由战' : 'Shortlist Battle', sub: isZh ? '14购物意图 · 25题 Prompt Bank' : '14 Intents & Justification', keywords: 'shortlist 短名单 reddit 14 prompt bank 25 conflictingqa pros cons' },
+    { id: 'm3', code: '03', label: isZh ? '引擎与信源池' : 'Engine Profiles', sub: isZh ? 'Earned 93.5% · 8大引擎画像' : 'Global 4 + China 6 Engines', keywords: 'earned media 93.5 wikipedia youtube claude 331 perplexity chatgpt kimi 元宝 豆包 deepseek' },
+    { id: 'm4', code: '04', label: isZh ? '9算子与7改写' : '9 Operators', sub: isZh ? '512切块自包含 · 热力图 & Imp_wc' : 'Chunking, Heatmap & Paraphrases', keywords: 'princeton 9算子 imp_wc 12x 512 token 自包含 热力图 heatmap keyword stuffing 堆砌' },
+    { id: 'm5', code: '05', label: isZh ? 'SSR 与 Schema' : 'SSR & Schema', sub: isZh ? '三层 SSOT · JSON-LD · /llms.txt' : 'Three-Tier & Crawler Spec', keywords: 'ssr csr express curl json-ld schema datemodified llms.txt 多模态 字幕' },
+    { id: 'm6', code: '06', label: isZh ? '本地与医疗NMPA' : 'Local & Medical', sub: isZh ? '破62.2%偏置 · 晋械注准20262170068' : 'Big Brand Bias & NMPA Case', keywords: 'local 62.2 cola 医疗 nmpa 晋械注准20262170068 口腔凝胶 谱尼 103% ph 卡波姆 20天 广告法' },
+    { id: 'm7', code: '07', label: isZh ? '跨语与 1+N 锁死' : 'Global & 1+N', sub: isZh ? '围墙花园穿透 · 同源不重复 SOP' : 'Cross-Lang & China Playbook', keywords: '跨语言 jaccard 微信 公众号 知乎 小红书 1+n nap 同源不重复 cot' },
+    { id: 'm8', code: '08', label: isZh ? 'GEO OS 与波动率' : 'GEO OS & σ', sub: isZh ? '五支柱 · 8公式 · σ 演算台' : '5 Pillars & 8 Metrics', keywords: 'geo os 五支柱 som coverage volatility sigma σ 0.85 1.35 aeo raci' },
+    { id: 'labs', code: 'LAB', label: isZh ? '实训 Lab A/B/C & 评分' : 'Labs A/B/C & Rubric', sub: isZh ? '100分 Rubric · SSR curl 验真' : 'Hands-on Checklists & curl', keywords: 'lab a lab b lab c 温哥华 上海 口腔 100 rubric curl' },
+    { id: 'checklist', code: 'CHK', label: isZh ? `12 维交付清单 (${completedDeliveryCount}/12)` : `12-D Audit (${completedDeliveryCount}/12)`, sub: isZh ? '上线前全维度合规自检' : 'Production Readiness', keywords: '12 checklist 交付 核验 检查清单' }
   ];
+
+  const normalizedQuery = syllabusQuery.trim().toLowerCase();
+  const visibleTabs = normalizedQuery
+    ? tabs.filter(
+        (t) =>
+          t.label.toLowerCase().includes(normalizedQuery) ||
+          t.sub.toLowerCase().includes(normalizedQuery) ||
+          t.keywords.toLowerCase().includes(normalizedQuery) ||
+          t.code.toLowerCase().includes(normalizedQuery)
+      )
+    : tabs;
 
   const activeIndex = tabs.findIndex((t) => t.id === activeTab);
   const prevTab = activeIndex > 0 ? tabs[activeIndex - 1] : null;
   const nextTab = activeIndex < tabs.length - 1 ? tabs[activeIndex + 1] : null;
+
+  const totalLabCount = labACompletedCount + labBCompletedCount + labCCompletedCount;
+  const masteryTier =
+    overallMasteryPct >= 90
+      ? isZh
+        ? 'S 级 · GEO 首席架构师认证'
+        : 'Tier S · Certified GEO Architect'
+      : overallMasteryPct >= 75
+      ? isZh
+        ? 'A 级 · 工业级实战通关'
+        : 'Tier A · Production Ready'
+      : isZh
+      ? '进修中 · 请完成自测与 Lab 打卡'
+      : 'In Progress · Complete Quizzes & Labs';
+
+  const handleResetProgress = () => {
+    setModuleQuizPassed({
+      m1: false,
+      m2: false,
+      m3: false,
+      m4: false,
+      m5: false,
+      m6: false,
+      m7: false,
+      m8: false
+    });
+    setLabAChecks({ la1: false, la2: false, la3: false, la4: false, la5: false });
+    setLabBChecks({ lb1: false, lb2: false, lb3: false, lb4: false, lb5: false });
+    setLabCChecks({ lc1: false, lc2: false, lc3: false, lc4: false, lc5: false });
+    const resetDelivery: { [key: string]: boolean } = {};
+    for (let i = 1; i <= 12; i++) resetDelivery[`d${i}`] = false;
+    setDeliveryChecks(resetDelivery);
+    setConfirmReset(false);
+  };
+
+  const buildMasteryReportMarkdown = () => {
+    const passedModules = tabs
+      .filter((t) => t.id !== 'labs' && t.id !== 'checklist' && moduleQuizPassed[t.id as ModuleId])
+      .map((t) => `- [x] ${t.code} ${t.label}`)
+      .join('\n');
+    const pendingModules = tabs
+      .filter((t) => t.id !== 'labs' && t.id !== 'checklist' && !moduleQuizPassed[t.id as ModuleId])
+      .map((t) => `- [ ] ${t.code} ${t.label}`)
+      .join('\n');
+
+    return `# AEO-GEO-801 实战训营结业考核成绩单
+
+- **综合实训掌握度**：**${overallMasteryPct}%**（${masteryTier}）
+- **生成时间**：${new Date().toLocaleString()}
+- **8 模块随堂自测**：${completedQuizCount} / 8
+- **三大实战实验室（Lab A/B/C）**：${totalLabCount} / 15 （Lab A: ${labACompletedCount}/5 · Lab B: ${labBCompletedCount}/5 · Lab C 医疗 NMPA: ${labCCompletedCount}/5）
+- **12 维工业级交付检查**：${completedDeliveryCount} / 12
+
+## 章节通关明细
+${passedModules || '- （暂无已通关章节）'}
+${pendingModules ? `\n### 待完成章节\n${pendingModules}` : ''}
+
+> 系统架构参考：arXiv:2311.09735 & 2509.08919 · 含 SEO 关键词热力图、SSR 首字节直出与 Lab C (晋械注准20262170068) 合规审计。`;
+  };
 
   const curlLabCmd = `# 1) CSR 盲区测试（若仅返回 <div id="root"></div> 即表示轻量 AI 爬虫看不见正文）
 curl -s http://localhost:3000/ | grep -i -E "<h1|晋械注准|GB 50118" || echo "CSR Empty Shell"
@@ -174,6 +322,19 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
+                type="button"
+                onClick={() => setShowReportDrawer((prev) => !prev)}
+                className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  showReportDrawer
+                    ? 'bg-emerald-600 border-emerald-500 text-white'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-emerald-300'
+                }`}
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{isZh ? '实训成绩单' : 'Report'}</span>
+                <span className="font-mono text-[11px] tabular-nums">{overallMasteryPct}%</span>
+              </button>
+              <button
                 onClick={onClose}
                 className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
                 title={isZh ? '退出全屏教案 (Esc)' : 'Exit Full-Screen (Esc)'}
@@ -190,6 +351,73 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
               </button>
             </div>
           </div>
+
+          {/* Collapsible Study Report & Certification Strip */}
+          {showReportDrawer && (
+            <div className="px-5 py-3 bg-slate-900/95 border-b border-emerald-800/50 flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+              <div className="space-y-1 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-bold text-[11px]">
+                    {masteryTier}
+                  </span>
+                  <span className="text-slate-300 font-mono text-[11px] tabular-nums">
+                    {isZh
+                      ? `自测 ${completedQuizCount}/8 · Lab A/B/C ${totalLabCount}/15 · 交付核验 ${completedDeliveryCount}/12`
+                      : `Quizzes ${completedQuizCount}/8 · Labs ${totalLabCount}/15 · Checklist ${completedDeliveryCount}/12`}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {isZh
+                    ? '可一键导出标准化 Markdown 结业报告用于团队归档或课堂提交；所有进度已持久化保存在本地浏览器。'
+                    : 'Export your formatted Markdown mastery report for team records; all progress persists locally.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleCopySnippet(buildMasteryReportMarkdown(), 'mastery-report')}
+                  className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  {copiedKey === 'mastery-report' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey === 'mastery-report'
+                    ? isZh
+                      ? '已复制成绩单'
+                      : 'Report Copied'
+                    : isZh
+                    ? '复制 Markdown 成绩单'
+                    : 'Copy Markdown Report'}
+                </button>
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="h-8 px-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-rose-300 text-[11px] flex items-center gap-1 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    {isZh ? '重置进度' : 'Reset'}
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5 bg-rose-950/50 border border-rose-700/60 px-2 py-1 rounded-lg">
+                    <span className="text-[10px] text-rose-200">{isZh ? '确认清空?' : 'Reset all?'}</span>
+                    <button
+                      type="button"
+                      onClick={handleResetProgress}
+                      className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      {isZh ? '确认' : 'Yes'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] cursor-pointer"
+                    >
+                      {isZh ? '取消' : 'No'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Mobile / Tablet Compact Top Tab Strip */}
           <div className="lg:hidden px-4 pt-2 bg-slate-950 border-b border-slate-800 flex gap-1 overflow-x-auto scrollbar-thin shrink-0">
@@ -212,14 +440,66 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
           <div className="flex-1 flex overflow-hidden">
             {/* Desktop Chapter Outline Sidebar */}
             <aside className="hidden lg:flex w-72 shrink-0 bg-slate-950 border-r border-slate-800 flex-col overflow-y-auto p-3.5 space-y-1.5 scrollbar-thin">
-              <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                <span>{isZh ? '课程章节导航 (8+2)' : 'Course Syllabus'}</span>
-                <span className="tabular-nums">{activeIndex + 1} / {tabs.length}</span>
+              {/* Overall Course Progress Card */}
+              <div className="p-2.5 mb-1.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono">
+                  <span className="text-slate-400 font-semibold">
+                    {isZh ? '实训掌握度' : 'Course Mastery'}
+                  </span>
+                  <span className="text-emerald-400 font-bold tabular-nums">{overallMasteryPct}%</span>
+                </div>
+                <div className="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300"
+                    style={{ width: `${overallMasteryPct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono tabular-nums">
+                  <span>{isZh ? `自测 ${completedQuizCount}/8` : `Quiz ${completedQuizCount}/8`}</span>
+                  <span>
+                    {isZh
+                      ? `实验 ${labACompletedCount + labBCompletedCount + labCCompletedCount}/15`
+                      : `Labs ${labACompletedCount + labBCompletedCount + labCCompletedCount}/15`}
+                  </span>
+                  <span>{isZh ? `核验 ${completedDeliveryCount}/12` : `Chk ${completedDeliveryCount}/12`}</span>
+                </div>
               </div>
-              {tabs.map((t) => {
+
+              <div className="relative mb-1">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={syllabusQuery}
+                  onChange={(e) => setSyllabusQuery(e.target.value)}
+                  placeholder={isZh ? '检索知识点 (如 SSR, σ, NMPA, 热力图)...' : 'Search syllabus (SSR, σ, NMPA)...'}
+                  className="w-full pl-8 pr-6 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                {syllabusQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSyllabusQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs cursor-pointer"
+                    aria-label="Clear syllabus filter"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                <span>{isZh ? '课程章节导航 (8+2)' : 'Course Syllabus'}</span>
+                <span className="tabular-nums">{visibleTabs.length} / {tabs.length}</span>
+              </div>
+              {visibleTabs.length === 0 && (
+                <div className="p-3 text-[11px] text-slate-500 text-center bg-slate-900/40 rounded-xl border border-slate-800/60">
+                  {isZh ? '未匹配到相关章节，请清除关键词重试' : 'No matching modules'}
+                </div>
+              )}
+              {visibleTabs.map((t) => {
                 const isActive = activeTab === t.id;
                 const isLab = t.id === 'labs';
                 const isChk = t.id === 'checklist';
+                const isPassed = !isLab && !isChk && moduleQuizPassed[t.id as ModuleId];
                 return (
                   <button
                     key={t.id}
@@ -238,14 +518,17 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
                           ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50'
                           : isChk
                           ? 'bg-sky-950 text-sky-400 border border-sky-800/50'
+                          : isPassed
+                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
                           : 'bg-slate-800 text-slate-300'
                       }`}
                     >
                       {t.code}
                     </span>
-                    <div className="min-w-0">
-                      <div className={`text-xs font-bold truncate ${isActive ? 'text-white' : 'text-slate-200'}`}>
-                        {t.label}
+                    <div className="min-w-0 flex-1">
+                      <div className={`text-xs font-bold truncate flex items-center justify-between gap-1 ${isActive ? 'text-white' : 'text-slate-200'}`}>
+                        <span className="truncate">{t.label}</span>
+                        {isPassed && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
                       </div>
                       <div className="text-[10px] text-slate-400 truncate mt-0.5">{t.sub}</div>
                     </div>
@@ -259,11 +542,19 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
               <div className="max-w-5xl mx-auto p-5 sm:p-7 lg:p-8 space-y-5 text-xs text-slate-300 leading-relaxed">
                 {isModuleTab && (
                   <CurriculumModules
-                    activeModule={activeTab}
+                    activeModule={activeTab as ModuleId}
                     isZh={isZh}
                     copiedKey={copiedKey}
                     onCopy={handleCopySnippet}
                     onJumpToLabs={() => selectTab('labs')}
+                    quizPassed={moduleQuizPassed[activeTab as ModuleId]}
+                    onPassQuiz={handlePassQuiz}
+                    onQuickLaunchHeatmap={
+                      onLaunchLab
+                        ? () => onLaunchLab('oral-soothing-gel', 'preview', true)
+                        : undefined
+                    }
+                    onQuickLaunchLab={onLaunchLab}
                   />
                 )}
 
@@ -282,7 +573,7 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
 
                 {/* LAB A */}
                 <div className="p-4 bg-slate-950 border border-sky-800/40 rounded-xl space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-sky-950 border border-sky-800 text-sky-400 font-mono text-[10px] font-bold">
                         LAB A · NA
@@ -291,9 +582,21 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
                         {isZh ? '北美温哥华地下室合法化站点 (15 分钟极速通关)' : 'Vancouver Basement Legal Suite Site'}
                       </strong>
                     </div>
-                    <span className="text-xs font-mono font-bold text-sky-400 tabular-nums">
-                      {labACompletedCount}/5
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {onLaunchLab && (
+                        <button
+                          type="button"
+                          onClick={() => onLaunchLab('vancouver-basement', 'audit')}
+                          className="px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 border border-sky-500/40 text-sky-300 text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" />
+                          {isZh ? '载入 Lab A 审计台' : 'Open Lab A'}
+                        </button>
+                      )}
+                      <span className="text-xs font-mono font-bold text-sky-400 tabular-nums">
+                        {labACompletedCount}/5
+                      </span>
+                    </div>
                   </div>
                   <div className="space-y-1.5">
                     {[
@@ -327,7 +630,7 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
 
                 {/* LAB B */}
                 <div className="p-4 bg-slate-950 border border-rose-800/40 rounded-xl space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-rose-950 border border-rose-800 text-rose-400 font-mono text-[10px] font-bold">
                         LAB B · CN
@@ -336,9 +639,21 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
                         {isZh ? '中国上海老房隔音窗改造站点 (15 分钟极速通关)' : 'Shanghai Soundproof Windows Site'}
                       </strong>
                     </div>
-                    <span className="text-xs font-mono font-bold text-rose-400 tabular-nums">
-                      {labBCompletedCount}/5
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {onLaunchLab && (
+                        <button
+                          type="button"
+                          onClick={() => onLaunchLab('shanghai-soundproof', 'preview', true)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <Flame className="w-3 h-3" />
+                          {isZh ? '载入 Lab B + 热力图' : 'Open Lab B + Heatmap'}
+                        </button>
+                      )}
+                      <span className="text-xs font-mono font-bold text-rose-400 tabular-nums">
+                        {labBCompletedCount}/5
+                      </span>
+                    </div>
                   </div>
                   <div className="space-y-1.5">
                     {[
@@ -372,7 +687,7 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
 
                 {/* LAB C */}
                 <div className="p-4 bg-slate-950 border border-emerald-800/40 rounded-xl space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-400 font-mono text-[10px] font-bold">
                         LAB C · NMPA
@@ -381,9 +696,31 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
                         {isZh ? '高壁垒医疗器械站点（Ⅱ类口腔舒缓凝胶 晋械注准20262170068）' : 'Class II Oral Soothing Gel (NMPA 20262170068)'}
                       </strong>
                     </div>
-                    <span className="text-xs font-mono font-bold text-emerald-400 tabular-nums">
-                      {labCCompletedCount}/5
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {onLaunchLab && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onLaunchLab('oral-soothing-gel', 'preview', true)}
+                            className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/40 text-amber-300 text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <Flame className="w-3 h-3" />
+                            {isZh ? '热力图验真' : 'Heatmap Check'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLaunchLab('oral-soothing-gel', 'aeo')}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <Play className="w-3 h-3" />
+                            {isZh ? '打开 AEO 看板' : 'Open AEO'}
+                          </button>
+                        </>
+                      )}
+                      <span className="text-xs font-mono font-bold text-emerald-400 tabular-nums">
+                        {labCCompletedCount}/5
+                      </span>
+                    </div>
                   </div>
                   <div className="space-y-1.5">
                     {[
@@ -460,7 +797,7 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
                     </pre>
                     <div className="space-y-1.5 text-[11px] text-slate-400">
                       <div><strong className="text-amber-300">波动率 σ &gt; 1.35：</strong>核对全端电话/报价，刷新 Schema <code className="text-slate-200">dateModified</code>。</div>
-                      <div><strong className="text-rose-300">关键词密度 &gt;3.5%：</strong>删减机械重复词，用“羧基三维网状膜”等技术短语替代。</div>
+                      <div><strong className="text-rose-300">热力图亮红 (&gt;5.5%) / 密度 &gt;3.5%：</strong>开启预览「关键词热力图」排查爆红段落，用“羧基三维网状膜”等 Unique Words 替换机械重复。</div>
                       <div><strong className="text-emerald-300">审计缺法条分：</strong>在 <code className="text-slate-200">clause_number</code> 显式填入 GB/BCBC/晋械注准代号。</div>
                     </div>
                   </div>
@@ -504,7 +841,7 @@ curl -s http://localhost:3000/api/site/oral-soothing-gel | head -c 400`;
                     { id: 'd4', title: '4. 真实法条与文号原话引语 (+30%)', desc: '使用 <blockquote> 引用 BCBC / GB50118 / NMPA 注册证与颁布主体。' },
                     { id: 'd5', title: '5. 结构化横向对比矩阵 (≥4×3)', desc: '采用语义化 <table> 对比方案、机理、成本与不适用边界。' },
                     { id: 'd6', title: '6. 倒金字塔自包含 FAQ 矩阵', desc: '每条 direct_answer 为 50–80 字独立结论，可直接入库切块。' },
-                    { id: 'd7', title: '7. 严禁关键词堆砌 (-10% 防御)', desc: '核心词密度维持在 0.8%–2.5% 安全绿区，杜绝黑帽重复。' },
+                    { id: 'd7', title: '7. 严禁关键词堆砌 (-10% 防御)', desc: '开启预览「关键词热力图」确保全页处于 1.8%–3.5% 绿区，无 >5.5% 堆砌红块。' },
                     { id: 'd8', title: '8. /llms.txt 与全量 AI 爬虫放行', desc: '配置 /llms.txt 且 robots.txt 放行 GPTBot / PerplexityBot / Bytespider。' },
                     { id: 'd9', title: '9. 1+N 跨平台同源事实锁死', desc: '官网、公众号白皮书、知乎、小红书 NAP 与数字 100% 一致。' },
                     { id: 'd10', title: '10. 权威实体与工商资质映射', desc: '绑定 Red Seal/WCB 或统一社会信用代码 / ICP 备案 / 药监注册证。' },

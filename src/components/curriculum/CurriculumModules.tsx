@@ -4,7 +4,7 @@ import {
   Sparkles,
   Target,
   AlertTriangle,
-  Layers,
+  Flame,
   ShieldCheck,
   ExternalLink,
   Copy,
@@ -13,17 +13,31 @@ import {
   ArrowRight,
   Code2,
   Compass,
-  Calculator,
   Activity,
-  FileCheck2
+  FileCheck2,
+  Play
 } from 'lucide-react';
+import { ModuleQuizCard, ModuleId } from './ModuleQuizCard';
+import {
+  M1CopyTransformSandbox,
+  M4ChunkAndImpSandbox,
+  M8VolatilityCalculator
+} from './InteractiveCurriculumSandboxes';
 
 export interface CurriculumModuleProps {
-  activeModule: 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8';
+  activeModule: ModuleId;
   isZh: boolean;
   copiedKey: string | null;
   onCopy: (text: string, key: string) => void;
   onJumpToLabs: () => void;
+  quizPassed: boolean;
+  onPassQuiz: (moduleId: ModuleId) => void;
+  onQuickLaunchHeatmap?: () => void;
+  onQuickLaunchLab?: (
+    siteId: string,
+    tab: 'preview' | 'audit' | 'aeo' | 'syndication' | 'json',
+    enableHeatmap?: boolean
+  ) => void;
 }
 
 const CopySnippetBox: React.FC<{
@@ -83,10 +97,15 @@ export const CurriculumModules: React.FC<CurriculumModuleProps> = ({
   isZh,
   copiedKey,
   onCopy,
-  onJumpToLabs
+  onJumpToLabs,
+  quizPassed,
+  onPassQuiz,
+  onQuickLaunchHeatmap,
+  onQuickLaunchLab
 }) => {
-  /* ==================== MODULE 01 ==================== */
-  if (activeModule === 'm1') {
+  const renderModuleBody = () => {
+    /* ==================== MODULE 01 ==================== */
+    if (activeModule === 'm1') {
     const m1SelfCheckPrompt = `预算 3000 元以内，我家住北方高架旁 50 米，要求夜间室内低于 33 分贝且母婴安全无异味，推荐哪款门窗改造方案或本土服务团队？请列出具体参数、执行国标与不足之处。`;
 
     return (
@@ -277,6 +296,8 @@ export const CurriculumModules: React.FC<CurriculumModuleProps> = ({
             </ol>
           </div>
         </div>
+
+        <M1CopyTransformSandbox isZh={isZh} />
 
         <CopySnippetBox
           id="m1-prompt"
@@ -699,56 +720,26 @@ export const CurriculumModules: React.FC<CurriculumModuleProps> = ({
           </div>
         </div>
 
-        {/* 1. RAG 4 stages + Hand-worked Imp_wc calculation */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-2.5">
-            <strong className="text-white text-xs block">1. RAG 4 步工程流水线与 512-Token 切块规则</strong>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              {[
-                ['① Retrieval', 'BM25 + 向量初筛 Top 20–50 候选'],
-                ['② Chunking', '切为 256–512 tokens；首句必须主语自包含'],
-                ['③ Reranking', 'Cross-Encoder 严惩堆砌热词，优选高增量'],
-                ['④ Synthesis', 'LLM 按顺位与置信度合成答案与引文']
-              ].map(([k, v], i) => (
-                <div key={i} className="p-2 bg-slate-900 rounded border border-slate-800">
-                  <strong className="text-indigo-300 block">{k}</strong>
-                  <span className="text-slate-400 text-[10px]">{v}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
-            <strong className="text-amber-300 text-xs flex items-center gap-1.5">
-              <Calculator className="w-4 h-4" />
-              2. 手算随堂例题：为什么首位引证价值相差 12 倍？
-            </strong>
-            <div className="font-mono text-[10px] bg-slate-900 p-2.5 rounded-lg border border-slate-800 space-y-1 text-slate-200 tabular-nums">
-              <div>公式：Imp_wc = Σ Words(c) / Rank(c)</div>
-              <div className="text-emerald-300">• 品牌 A（第 1 顺位引述 120 词）：120 / 1 = 120.0</div>
-              <div className="text-rose-300">• 品牌 B（第 4 顺位引述 40 词）： 40 / 4 =  10.0</div>
-              <div className="text-amber-300">⇒ 有效曝光权重差距：120 ÷ 10 = 12.0 倍！</div>
-            </div>
+        {/* 1. RAG 4 stages */}
+        <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-2.5">
+          <strong className="text-white text-xs block">1. RAG 4 步工程流水线与 512-Token 切块规则</strong>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+            {[
+              ['① Retrieval', 'BM25 + 向量初筛 Top 20–50 候选'],
+              ['② Chunking', '切为 256–512 tokens；首句必须主语自包含'],
+              ['③ Reranking', 'Cross-Encoder 严惩堆砌热词，优选高增量'],
+              ['④ Synthesis', 'LLM 按顺位与置信度合成答案与引文']
+            ].map(([k, v], i) => (
+              <div key={i} className="p-2.5 bg-slate-900 rounded border border-slate-800">
+                <strong className="text-indigo-300 block">{k}</strong>
+                <span className="text-slate-400 text-[10px]">{v}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* 2. 512-Token Chunk Comparison */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-          <div className="p-3.5 bg-rose-950/20 border border-rose-800/40 rounded-xl space-y-1.5">
-            <strong className="text-rose-300 block">❌ 传统代词写法（向量切片后品牌主语丢失）</strong>
-            <p className="font-mono text-[10px] text-slate-300 bg-slate-900 p-2 rounded border border-slate-800">
-              [Chunk 23]: “它采用三重胶条，能阻隔低频噪音。他们提供 10 年质保。”
-            </p>
-            <p className="text-rose-200/80 text-[10px]">“它/他们”在前一个切片里，Vector DB 检索这段时完全不知是谁！</p>
-          </div>
-          <div className="p-3.5 bg-emerald-950/20 border border-emerald-800/40 rounded-xl space-y-1.5">
-            <strong className="text-emerald-300 block">✅ GEO 首句自包含写法（100% 独立存活）</strong>
-            <p className="font-mono text-[10px] text-slate-300 bg-slate-900 p-2 rounded border border-slate-800">
-              [Chunk 23]: “[沪静优居静音窗] 采用三层夹胶玻璃阻隔高架 500Hz 低频；[沪静优居] 依据 GB 50118 为静安业主提供 10 年质保。”
-            </p>
-            <p className="text-emerald-200/80 text-[10px]">哪怕被单独切碎送入重排器，实体、区域、国标与质保参数完整保留。</p>
-          </div>
-        </div>
+        {/* 2. Interactive Imp_wc + 512-Token Chunk X-Ray Sandbox */}
+        <M4ChunkAndImpSandbox isZh={isZh} />
 
         {/* 3. Full 9 Princeton Operators + Audit Mapping */}
         <div className="overflow-x-auto border border-slate-800 rounded-xl">
@@ -829,6 +820,31 @@ export const CurriculumModules: React.FC<CurriculumModuleProps> = ({
           onCopy={onCopy}
           isZh={isZh}
         />
+
+        {/* Visual SEO Heatmap Overlay Lab Guide */}
+        <div className="p-4 bg-slate-950 border border-amber-700/50 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="space-y-1 text-[11px]">
+            <strong className="text-amber-300 text-xs flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-rose-400" />
+              {isZh ? '随堂实操工具：使用「实时预览 → 关键词热力图」视觉排查堆砌风险' : 'Live Tool: Inspect Keyword Stuffing with Visual SEO Heatmap'}
+            </strong>
+            <p className="text-slate-300">
+              {isZh
+                ? '在右侧工作台开启「关键词热力图」，可对 Hero、TL;DR、对比表及正文每段进行着色检测（1.8%–3.5% 为绿色黄金区，>5.5% 红色高危触发 -10% 降权），并支持单点某关键词或探测任意词。'
+                : 'Toggle SEO Heatmap in Live Preview to color-code every text block (1.8%–3.5% emerald sweet spot, >5.5% rose stuffing alert) and inspect individual terms.'}
+            </p>
+          </div>
+          {onQuickLaunchHeatmap && (
+            <button
+              type="button"
+              onClick={onQuickLaunchHeatmap}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition cursor-pointer shadow"
+            >
+              <Flame className="w-3.5 h-3.5" />
+              {isZh ? '打开热力图实测' : 'Launch Heatmap'}
+            </button>
+          )}
+        </div>
 
         <div className="p-3.5 bg-emerald-950/25 border border-emerald-800/40 rounded-xl text-[11px] text-emerald-100">
           <strong className="text-emerald-300">🎙️ 讲师授课金句：</strong>
@@ -983,9 +999,21 @@ app.get('/site/:slug', (req, res) => {
           />
         </div>
 
-        <div className="p-3.5 bg-sky-950/25 border border-sky-800/40 rounded-xl text-[11px] text-sky-100">
-          <strong className="text-sky-300">🎥 多模态 Alt 与视频字幕补全标准：</strong>
-          禁止 <code className="text-sky-200">alt=&quot;产品图1&quot;</code>！必须写成“棉签涂抹Ⅱ类口腔舒缓凝胶于溃疡创面形成三维物理屏障示意图”；产品视频必配精准 Transcripts 字幕，专攻 Perplexity（YouTube 引用 23.8%）与豆包。
+        <div className="p-3.5 bg-sky-950/25 border border-sky-800/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-sky-100">
+          <div>
+            <strong className="text-sky-300">🎥 多模态 Alt 与视频字幕补全标准：</strong>
+            禁止 <code className="text-sky-200">alt=&quot;产品图1&quot;</code>！必须写成“棉签涂抹Ⅱ类口腔舒缓凝胶于溃疡创面形成三维物理屏障示意图”；产品视频必配精准 Transcripts 字幕，专攻 Perplexity（YouTube 引用 23.8%）与豆包。
+          </div>
+          {onQuickLaunchLab && (
+            <button
+              type="button"
+              onClick={() => onQuickLaunchLab('oral-soothing-gel', 'json')}
+              className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+            >
+              <Play className="w-3 h-3" />
+              {isZh ? '查看生产 JSON 底座' : 'Inspect JSON Schema'}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -1083,13 +1111,25 @@ app.get('/site/:slug', (req, res) => {
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               3. 高壁垒医疗药械深度解剖：Ⅱ类口腔创面舒缓凝胶（晋械注准20262170068）
             </strong>
-            <button
-              type="button"
-              onClick={onJumpToLabs}
-              className="text-[10px] font-mono text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/70 px-2.5 py-1 rounded border border-emerald-700/60 cursor-pointer transition"
-            >
-              前往 Lab C 免配额实操 →
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onQuickLaunchLab && (
+                <button
+                  type="button"
+                  onClick={() => onQuickLaunchLab('oral-soothing-gel', 'audit')}
+                  className="text-[10px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 rounded flex items-center gap-1 cursor-pointer transition"
+                >
+                  <Play className="w-3 h-3" />
+                  {isZh ? '载入 Lab C 审计台' : 'Launch Lab C Audit'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onJumpToLabs}
+                className="text-[10px] font-mono text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/70 px-2.5 py-1 rounded border border-emerald-700/60 cursor-pointer transition"
+              >
+                前往 Lab C 讲义 →
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
@@ -1288,9 +1328,21 @@ app.get('/site/:slug', (req, res) => {
           />
         </div>
 
-        <div className="p-3.5 bg-indigo-950/25 border border-indigo-800/40 rounded-xl text-[11px] text-indigo-100">
-          <strong className="text-indigo-300">🎙️ 讲师授课金句：</strong>
-          “出海做 GEO，不要只去翻译你的文本（Localize Content），要去本地化你的权威（Localize Authority）！在中国本土，硬核参数必须跨平台 100% 字符级锁死，但叙事风格必须按微信、知乎、小红书各自生态重构！”
+        <div className="p-3.5 bg-indigo-950/25 border border-indigo-800/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-indigo-100">
+          <div>
+            <strong className="text-indigo-300">🎙️ 讲师授课金句：</strong>
+            “出海做 GEO，不要只去翻译你的文本（Localize Content），要去本地化你的权威（Localize Authority）！在中国本土，硬核参数必须跨平台 100% 字符级锁死，但叙事风格必须按微信、知乎、小红书各自生态重构！”
+          </div>
+          {onQuickLaunchLab && (
+            <button
+              type="button"
+              onClick={() => onQuickLaunchLab('shanghai-soundproof', 'syndication')}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+            >
+              <Play className="w-3 h-3" />
+              {isZh ? '打开 1+N 同源分发台' : 'Open 1+N Syndication'}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -1389,13 +1441,16 @@ app.get('/site/:slug', (req, res) => {
         </div>
         <div className="p-3 bg-amber-950/20 border border-amber-800/40 rounded-xl">
           <strong className="text-amber-300 block">🟡 0.85 &lt; σ ≤ 1.35（温和博弈）</strong>
-          <p className="text-slate-300 mt-1">存在部分引擎信源断层（如元宝缺公众号或 Kimi 缺长表），须补齐薄弱阵地。</p>
+          <p className="text-slate-300 mt-1">存在局部引擎信源断层（如元宝缺公众号或 Kimi 缺长表），须补齐薄弱阵地。</p>
         </div>
         <div className="p-3 bg-rose-950/20 border border-rose-800/40 rounded-xl">
           <strong className="text-rose-300 block">🔴 σ &gt; 1.35（高波动红色警报）</strong>
           <p className="text-slate-300 mt-1">大概率出现跨端报价/禁忌矛盾或 &gt;90 天未更新！立刻校准 JSON 与发布反制白皮书。</p>
         </div>
       </div>
+
+      {/* Interactive Volatility Simulator */}
+      <M8VolatilityCalculator isZh={isZh} />
 
       {/* 4. Enterprise Team RACI */}
       <div className="overflow-x-auto border border-slate-800 rounded-xl">
@@ -1441,15 +1496,41 @@ app.get('/site/:slug', (req, res) => {
           </strong>
           支持北美 Lab A（温哥华）、国内 Lab B（上海隔音窗）及高壁垒医疗 Lab C（Ⅱ类口腔舒缓凝胶 <code className="text-emerald-300">晋械注准20262170068</code>）。
         </div>
-        <button
-          type="button"
-          onClick={onJumpToLabs}
-          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition cursor-pointer"
-        >
-          进入实战 Lab A/B/C &amp; 评分细则
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onQuickLaunchLab && (
+            <button
+              type="button"
+              onClick={() => onQuickLaunchLab('oral-soothing-gel', 'aeo')}
+              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              {isZh ? '打开 AEO 多维看板' : 'Open AEO Dashboard'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onJumpToLabs}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            进入实战 Lab A/B/C &amp; 评分细则
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
+    </div>
+  );
+  };
+
+  return (
+    <div className="space-y-5">
+      {renderModuleBody()}
+      <ModuleQuizCard
+        key={activeModule}
+        moduleId={activeModule}
+        isZh={isZh}
+        passed={quizPassed}
+        onPass={onPassQuiz}
+      />
     </div>
   );
 };
